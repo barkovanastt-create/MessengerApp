@@ -1,0 +1,695 @@
+﻿@page "/messenger"
+@inject NavigationManager Navigation
+@inject IJSRuntime JSRuntime
+@inject MessengerApp.Services.ApiService Api
+@inject MessengerApp.Services.PermissionService PermissionService
+
+@using MessengerApp.Api.DTOs
+@using MessengerApp.Models
+@implements IAsyncDisposable
+
+<!-- ✅ TopBar ВЫНЕСЕН за пределы app-container -->
+<TopBar />
+
+<div class="app-container">
+    <NavSidebar OnPlusClick="OpenCreateServer"
+                OnServerSelect="HandleServerSelect"
+                OnProfileClick="OpenProfileSettings"
+                OnLogoutClick="HandleLogout"
+                IsOnline="@isCurrentUserOnline" /> 
+
+    @if (currentView == "personal")
+    {
+        <MessagesPanel Chats="@chats"
+                       OnChatClick="HandleChatClick"
+                       OnContactsClick="ShowContacts"
+                       OnDiscussionsClick="ShowDiscussions" />
+
+        @if (showContacts)
+        {
+            <ContactsArea Contacts="@contacts"
+                          PendingContacts="@pendingContacts"
+                          OnAddContact="HandleAddContact"
+                          OnAddContactClick="OpenAddContactModal"
+                          OnAcceptContact="HandleAcceptContact"
+                          OnDeclineContact="HandleDeclineContact"
+                          OnDeleteContact="HandleDeleteContact"
+                          OnCancelPending="HandleCancelPending"
+                          OnContactClick="HandleContactClick" />
+        }
+        else if (showDiscussions)
+        {
+            <DiscussionsArea />
+        }
+        else if (activeChat != null)
+        {
+            @if (activeChat.Type == "direct")
+            {
+                <ChatArea ChatName="@activeChat.Name"
+                          Messages="@directMessages"
+                          OnMessageSend="HandleDirectMessageSend"
+                          CurrentUserId="@currentUserId"
+                          TargetUserId="@activeChat.Id"
+                          IsSelfChat="@(activeChat.Id == currentUserId)"
+                          OnStartCall="HandleOutgoingCall" />
+            }
+            else
+            {
+                <WelcomeScreen />
+            }
+        }
+        else
+        {
+            <WelcomeScreen />
+        }
+    }
+    else if (currentView == "server")
+    {
+        <ServerSidebar ServerName="@selectedServerName"
+                       OnChannelSelect="HandleChannelSelect"
+                       IsJoined="isJoined"
+                       OnLeaveChannel="LeaveVoiceChannel"
+                       OnRolesClick="ShowRoles"
+                       OnMembersClick="ShowMembers" />
+
+        @if (showRoles)
+        {
+            <ServerRolesArea />
+        }
+        else if (showMembers)
+        {
+            <ServerMembersArea />
+        }
+        else if (isVoiceChannel)
+        {
+            <VoiceChannelArea ChannelName="@selectedChannelName"
+                              ChannelId="@selectedChannelId"
+                              IsJoined="isJoined"
+                              OnJoin="JoinVoiceChannel"
+                              OnOpenSettings="OpenCallSettings" />
+        }
+        else if (!string.IsNullOrEmpty(activeTextChannel))
+        {
+            <TextChannelArea ChannelName="@activeTextChannel"
+                             OnMessageSend="HandleTextMessage" />
+        }
+        else
+        {
+            <WelcomeScreen />
+        }
+    }
+</div>
+
+<!-- Модальные окна -->
+<CreateServerModal IsVisible="showCreateServer"
+                   OnClose="CloseCreateServer"
+                   OnCreate="HandleCreateServer" />
+<ProfileSettingsModal IsVisible="showProfileSettings"
+                      OnClose="CloseProfileSettings" />
+<CallSettingsModal IsVisible="showCallSettings"
+                   OnClose="CloseCallSettings" />
+<ServerSearchModal IsVisible="showServerSearch"
+                   OnClose="CloseServerSearch"
+                   OnJoinServer="HandleJoinServer" />
+<AddContactModal IsVisible="showAddContactModal"
+                 IsVisibleChanged="OnAddContactModalVisibilityChanged"
+                 OnContactAdded="HandleContactAdded" />
+
+<!-- Модалка ВХОДЯЩЕГО звонка -->
+@if (isIncomingCallWaiting)
+{
+    <div class="modal-overlay call-overlay">
+        <div class="call-modal-content">
+            <div class="caller-info">
+                <div class="caller-avatar large pulse">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2">
+                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                        <circle cx="12" cy="7" r="4" />
+                    </svg>
+                </div>
+                <h2>@callerName</h2>
+                <p class="call-type">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+                        <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+                    </svg>
+                    Входящий звонок
+                </p>
+            </div>
+
+            <div class="call-controls">
+                <button class="call-btn decline" @onclick="RejectIncomingCall">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20">
+                        <path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91" />
+                        <line x1="1" y1="1" x2="23" y2="23" />
+                    </svg>
+                    <span>Отклонить</span>
+                </button>
+                <button class="call-btn accept" @onclick="AcceptIncomingCall">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20">
+                        <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+                    </svg>
+                    <span>Принять</span>
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- Активный звонок -->
+@if (isCalling)
+{
+    <ActiveCallModal TargetName="@activeCallTargetName"
+                     IsIncoming="@isIncomingCallAccepted"
+                     OnEndCall="EndCall"
+                     OnToggleScreenShare="ToggleScreenShareInCall" />
+}
+
+<!-- Скрытый аудио-плеер для WebRTC -->
+<audio id="remoteAudio" autoplay style="display: none;"></audio>
+@if (showNotification)
+{
+    <div class="notification-toast @notificationType">
+        @notificationMessage
+    </div>
+}
+@code {
+    // === СОСТОЯНИЕ UI ===
+    private string currentView = "personal";
+    private bool showContacts = false;
+    private bool showDiscussions = false;
+    private bool showCreateServer = false;
+    private bool showProfileSettings = false;
+    private bool showCallSettings = false;
+    private bool showServerSearch = false;
+    private bool showAddContactModal = false;
+    private bool isCurrentUserOnline = false;
+
+    // === ЗВОНКИ ===
+    private bool isCalling = false;
+    private bool isIncomingCallWaiting = false;
+    private bool isIncomingCallAccepted = false;
+    private string callerName = "";
+    private string activeCallTargetId = "";
+    private string activeCallTargetName = "";
+    private string pendingCallerId = "";
+    private string pendingOffer = "";
+
+    private string? notificationMessage;
+    private string notificationType = "info";
+    private bool showNotification = false;
+
+    // === СЕРВЕРЫ И КАНАЛЫ ===
+    private string selectedServerName = "";
+    private string selectedChannelName = "";
+    private int selectedChannelId = 1;
+    private string activeTextChannel = "";
+    private bool isJoined = false;
+    private bool isVoiceChannel = false;
+    private bool showRoles = false;
+    private bool showMembers = false;
+
+    // === ДАННЫЕ ===
+    private List<ChatDto>? chats;
+    private List<ContactDto>? contacts;
+    private List<ContactDto>? pendingContacts;
+    private List<DirectMessageDto>? directMessages;
+    private ChatDto? activeChat;
+    private string? activeChatUserId;
+    private string currentUserId = "";
+
+    // === ГОЛОСОВОЙ ЧАТ ===
+    private List<VoiceParticipant> voiceParticipants = new();
+    private List<VoiceChatMessage> voiceChatMessages = new();
+
+    private IDisposable? _dotNetRef;
+
+    // === МОДЕЛИ ===
+    public class VoiceParticipant
+    {
+        public string UserId { get; set; } = "";
+        public string Name { get; set; } = "";
+        public bool IsMuted { get; set; }
+        public bool IsScreenSharing { get; set; }
+        public bool IsSpeaking { get; set; } = false;
+    }
+
+    public class VoiceChatMessage
+    {
+        public string Author { get; set; } = "";
+        public string Text { get; set; } = "";
+        public string Time { get; set; } = "";
+    }
+
+    // === ИНИЦИАЛИЗАЦИЯ ===
+    protected override async Task OnInitializedAsync()
+    {
+        var token = await JSRuntime.InvokeAsync<string>("localStorage.getItem", "token");
+        if (string.IsNullOrEmpty(token))
+        {
+            Navigation.NavigateTo("/");
+            return;
+        }
+
+        await Api.LoadTokenAsync();
+
+        var me = await Api.GetCurrentUserAsync();
+        if (me != null)
+        {
+            currentUserId = me.Id;
+            Console.WriteLine($"✅ Current user loaded: {currentUserId}");
+        }
+
+        await LoadChats();
+        await LoadContacts();
+
+        var dotNetRef = DotNetObjectReference.Create(this);
+        _dotNetRef = dotNetRef;
+
+        try
+        {
+            await JSRuntime.InvokeVoidAsync("initWebRTC", dotNetRef);
+            var serverUrl = Api.GetServerBaseUrl();
+            await JSRuntime.InvokeVoidAsync("initializeMessengerHub", token, dotNetRef, serverUrl, currentUserId);
+            
+            isCurrentUserOnline = true;
+            StateHasChanged();
+            Console.WriteLine("✅ SignalR + WebRTC инициализированы. Статус: online");
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"⚠️ Ошибка инициализации: {ex.Message}");
+            isCurrentUserOnline = false;
+            StateHasChanged();
+        }
+    }
+
+    // === ЗАГРУЗКА ДАННЫХ ===
+    private async Task LoadChats() => chats = await Api.GetChatsAsync();
+
+    private async Task LoadContacts()
+    {
+        contacts = await Api.GetContactsAsync("accepted");
+        pendingContacts = await Api.GetContactsAsync("pending");
+    }
+
+    // === КОНТАКТЫ ===
+    private async Task HandleAddContact(string usernameOrEmail)
+    {
+        var (success, error) = await Api.AddContactAsync(usernameOrEmail);
+        if (!success)
+            Console.WriteLine($"Ошибка добавления контакта: {error}");
+        else
+            await LoadContacts();
+    }
+
+    private async Task HandleAcceptContact(int contactId)
+    {
+        await Api.UpdateContactStatusAsync(contactId, "accepted");
+        await LoadContacts();
+    }
+
+    private async Task HandleDeclineContact(int contactId)
+    {
+        await Api.UpdateContactStatusAsync(contactId, "declined");
+        await LoadContacts();
+    }
+
+    private async Task HandleDeleteContact(int contactId)
+    {
+        await Api.DeleteContactAsync(contactId);
+        await LoadContacts();
+    }
+
+    private async Task HandleCancelPending(int contactId)
+    {
+        await Api.DeleteContactAsync(contactId);
+        await LoadContacts();
+    }
+
+    private async Task HandleContactClick(string userId)
+    {
+        var contact = contacts?.FirstOrDefault(c => c.UserId == userId)
+                   ?? pendingContacts?.FirstOrDefault(c => c.UserId == userId);
+
+        var chat = new ChatDto
+        {
+            Type = "direct",
+            Id = userId,
+            Name = contact?.DisplayName ?? "Пользователь"
+        };
+        await HandleChatClick(chat);
+    }
+
+    private async Task HandleContactAdded(string displayName)
+    {
+        Console.WriteLine($"✅ Заявка отправлена: {displayName}");
+        await LoadContacts();
+    }
+
+    // === ЧАТЫ ===
+    private async Task HandleChatClick(ChatDto chat)
+    {
+        activeChat = chat;
+        showContacts = false;
+        showDiscussions = false;
+
+        if (chat.Type == "direct")
+        {
+            activeChatUserId = chat.Id;
+            directMessages = await Api.GetDirectMessagesAsync(chat.Id);
+            await Api.MarkAsReadAsync(chat.Id);
+
+            await Task.Delay(150);
+            try { await JSRuntime.InvokeVoidAsync("scrollToBottomInstant"); }
+            catch { }
+        }
+    }
+
+    private async Task HandleDirectMessageSend(string content)
+    {
+        if (string.IsNullOrWhiteSpace(content) || activeChatUserId == null) return;
+
+        var message = await Api.SendDirectMessageAsync(activeChatUserId, content);
+        if (message != null)
+        {
+            var isSelfChat = activeChatUserId == currentUserId;
+            directMessages ??= new();
+
+            directMessages.Add(new DirectMessageDto(
+                message.Id, message.Content, message.AuthorId, "Вы",
+                message.CreatedAt, isSelfChat || message.IsRead));
+
+            await LoadChats();
+            await Task.Delay(100);
+            try { await JSRuntime.InvokeVoidAsync("scrollToBottom"); }
+            catch { }
+        }
+    }
+
+    // === ЗВОНКИ (WebRTC) ===
+    private async Task HandleOutgoingCall((string targetUserId, string targetName) call)
+    {
+        var hasPermission = await PermissionService.RequestMicrophonePermission();
+        if (!hasPermission)
+        {
+            Console.WriteLine("❌ Нет разрешения на микрофон");
+            await JSRuntime.InvokeVoidAsync("alert", "Для звонков необходимо разрешение на использование микрофона.");
+            return;
+        }
+
+        activeCallTargetId = call.targetUserId;
+        activeCallTargetName = call.targetName;
+
+        var success = await JSRuntime.InvokeAsync<bool>("startRealCall", call.targetUserId);
+        if (success)
+        {
+            isCalling = true;
+            StateHasChanged();
+        }
+    }
+
+    private async Task EndCall()
+    {
+        await JSRuntime.InvokeVoidAsync("endRealCall", activeCallTargetId);
+        isCalling = false;
+        isIncomingCallWaiting = false;
+        isIncomingCallAccepted = false;
+        activeCallTargetId = "";
+        activeCallTargetName = "";
+        pendingCallerId = "";
+        pendingOffer = "";
+        StateHasChanged();
+    }
+
+    private async Task AcceptIncomingCall()
+    {
+        isIncomingCallWaiting = false;
+        isIncomingCallAccepted = true;
+        isCalling = true;
+        activeCallTargetId = pendingCallerId;
+        activeCallTargetName = callerName;
+
+        var success = await JSRuntime.InvokeAsync<bool>("answerRealCall", pendingCallerId, pendingOffer);
+        if (!success)
+        {
+            isCalling = false;
+            isIncomingCallAccepted = false;
+        }
+        StateHasChanged();
+    }
+
+    private async Task RejectIncomingCall()
+    {
+        await JSRuntime.InvokeVoidAsync("rejectCall", pendingCallerId);
+        isIncomingCallWaiting = false;
+        pendingCallerId = "";
+        pendingOffer = "";
+        callerName = "";
+        StateHasChanged();
+    }
+
+    private async Task ToggleScreenShareInCall(bool enable)
+    {
+        if (enable)
+            await JSRuntime.InvokeVoidAsync("startScreenShare");
+        else
+            await JSRuntime.InvokeVoidAsync("stopScreenShare");
+    }
+
+    // === УВЕДОМЛЕНИЯ ===
+    private async Task ShowNotification(string message, string type = "info")
+    {
+        notificationMessage = message;
+        notificationType = type;
+        showNotification = true;
+        StateHasChanged();
+        await Task.Delay(3000);
+        showNotification = false;
+        StateHasChanged();
+    }
+
+    // === СЕРВЕРЫ ===
+    private void HandleServerSelect(string serverName)
+    {
+        selectedServerName = serverName;
+        currentView = "server";
+        isJoined = false;
+        activeTextChannel = "";
+        isVoiceChannel = false;
+        showRoles = false;
+        showMembers = false;
+    }
+
+    private void HandleChannelSelect(string channelName)
+    {
+        selectedChannelName = channelName;
+        isVoiceChannel = channelName.Contains("Голосовой") || channelName.Contains("Музыка");
+        showRoles = false;
+        showMembers = false;
+
+        if (isVoiceChannel)
+            activeTextChannel = "";
+        else
+            activeTextChannel = channelName;
+    }
+
+    private void JoinVoiceChannel() => isJoined = true;
+    private void LeaveVoiceChannel() => isJoined = false;
+
+    private void ShowRoles() { showRoles = true; showMembers = false; isJoined = false; activeTextChannel = ""; }
+    private void ShowMembers() { showMembers = true; showRoles = false; isJoined = false; activeTextChannel = ""; }
+
+    private async Task HandleTextMessage(string message)
+    {
+        Console.WriteLine($"Сообщение в канале: {message}");
+    }
+
+    private async Task HandleCreateServer(string serverName)
+    {
+        var result = await Api.CreateServerAsync(serverName); 
+        showCreateServer = false;
+        if (result != null) await LoadChats();
+    }
+
+    private async Task HandleJoinServer(string serverName)
+    {
+        Console.WriteLine($"Присоединился к серверу: {serverName}");
+        showServerSearch = false;
+        await LoadChats();
+    }
+
+    private async Task HandleLogout()
+    {
+        isCurrentUserOnline = false;
+        StateHasChanged();
+        await Api.LogoutAsync();
+        Navigation.NavigateTo("/");
+    }
+
+    // === МОДАЛЬНЫЕ ОКНА ===
+    private void OpenCreateServer() => showCreateServer = true;
+    private void CloseCreateServer() => showCreateServer = false;
+    private void OpenProfileSettings() => showProfileSettings = true;
+    private void CloseProfileSettings() => showProfileSettings = false;
+    private void OpenCallSettings() => showCallSettings = true;
+    private void CloseCallSettings() => showCallSettings = false;
+    private void OpenServerSearch() => showServerSearch = true;
+    private void CloseServerSearch() => showServerSearch = false;
+    private void OpenAddContactModal() => showAddContactModal = true;
+    private async Task OnAddContactModalVisibilityChanged(bool visible) => showAddContactModal = visible;
+    private void ShowContacts() { showContacts = true; showDiscussions = false; activeChat = null; }
+    private void ShowDiscussions() { showDiscussions = true; showContacts = false; activeChat = null; }
+
+    // === SIGNALR CALLBACKS ===
+    [JSInvokable]
+    public Task OnUserJoined(string userId, string userName)
+    {
+        if (!voiceParticipants.Any(p => p.UserId == userId))
+            voiceParticipants.Add(new VoiceParticipant { UserId = userId, Name = userName });
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    [JSInvokable]
+    public Task OnUserLeft(string userId)
+    {
+        var p = voiceParticipants.FirstOrDefault(x => x.UserId == userId);
+        if (p != null) voiceParticipants.Remove(p);
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    [JSInvokable]
+    public Task OnUserMuteChanged(string userId, bool isMuted)
+    {
+        var p = voiceParticipants.FirstOrDefault(x => x.UserId == userId);
+        if (p != null) p.IsMuted = isMuted;
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    [JSInvokable]
+    public Task OnUserStartedScreenShare(string userId)
+    {
+        var p = voiceParticipants.FirstOrDefault(x => x.UserId == userId);
+        if (p != null) p.IsScreenSharing = true;
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    [JSInvokable]
+    public Task OnUserStoppedScreenShare(string userId)
+    {
+        var p = voiceParticipants.FirstOrDefault(x => x.UserId == userId);
+        if (p != null) p.IsScreenSharing = false;
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    [JSInvokable]
+    public Task OnVoiceChatMessageReceived(string userId, string userName, string message, string time)
+    {
+        voiceChatMessages.Add(new VoiceChatMessage { Author = userName, Text = message, Time = time });
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    [JSInvokable]
+    public Task OnIncomingCallOffer(string callerId, string offer)
+    {
+        Console.WriteLine($"📞 Входящий звонок от {callerId}");
+        pendingCallerId = callerId;
+        pendingOffer = offer;
+        isIncomingCallWaiting = true;
+
+        var contact = contacts?.FirstOrDefault(c => c.UserId == callerId);
+        callerName = contact?.DisplayName ?? "Пользователь";
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    [JSInvokable]
+    public async Task OnLocalIceCandidate(string targetUserId, string candidate)
+    {
+        await JSRuntime.InvokeVoidAsync("sendIceCandidate", targetUserId, candidate);
+    }
+
+    [JSInvokable]
+    public Task OnRemoteIceCandidate(string candidate)
+    {
+        return JSRuntime.InvokeVoidAsync("addRemoteIceCandidate", candidate).AsTask();
+    }
+
+    [JSInvokable]
+    public async Task OnCallEndedSignal(string userId)
+    {
+        Console.WriteLine($"📴 Звонок завершён пользователем {userId}");
+        await EndCall();
+    }
+
+    [JSInvokable]
+    public Task OnCallRejected(string userId)
+    {
+        Console.WriteLine($"❌ Звонок отклонен пользователем {userId}");
+        ShowNotification("Абонент отклонил звонок", "error");
+        isCalling = false;
+        activeCallTargetId = "";
+        activeCallTargetName = "";
+        StateHasChanged();
+        return Task.CompletedTask;
+    }
+
+    [JSInvokable]
+    public Task OnUserStatusChanged(string userId, bool isOnline)
+    {
+        Console.WriteLine($"👤 User {userId} is now {(isOnline ? "ONLINE" : "OFFLINE")}");
+        if (userId == currentUserId)
+        {
+            isCurrentUserOnline = isOnline;
+            StateHasChanged();
+        }
+        else
+        {
+            var contact = contacts?.FirstOrDefault(c => c.UserId == userId);
+            if (contact != null)
+            {
+                var updatedContact = contact with { IsOnline = isOnline };
+                var index = contacts.IndexOf(contact);
+                if (index >= 0)
+                {
+                    contacts[index] = updatedContact;
+                    StateHasChanged();
+                }
+            }
+        }
+        return Task.CompletedTask;
+    }
+
+    [JSInvokable]
+    public async Task OnReceiveMessage(string senderId, string senderName, string content, DateTime time)
+    {
+        if (activeChat != null && activeChat.Id == senderId)
+        {
+            directMessages ??= new();
+            directMessages.Add(new DirectMessageDto(0, content, senderId, senderName, time, true));
+            await JSRuntime.InvokeVoidAsync("scrollToBottom");
+        }
+        else
+        {
+            await LoadChats();
+        }
+        StateHasChanged();
+    }
+
+    // === ОЧИСТКА ===
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            await JSRuntime.InvokeVoidAsync("stopNotifications");
+            await JSRuntime.InvokeVoidAsync("endRealCall", activeCallTargetId);
+        }
+        catch { }
+        _dotNetRef?.Dispose();
+    }
+}

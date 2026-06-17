@@ -1,0 +1,392 @@
+﻿@implements IDisposable
+@inject IJSRuntime JSRuntime
+
+<!-- ПОЛНОЭКРАННЫЙ РЕЖИМ ЗВОНКА -->
+@if (!isMinimized)
+{
+    <div class="discord-call-overlay">
+        <div class="discord-call-container">
+            <!-- Шапка -->
+            <div class="discord-call-header">
+                <div class="call-info">
+                    <div class="call-status-indicator">
+                        <div class="status-dot pulse-green"></div>
+                        <span>В звонке</span>
+                    </div>
+                    <div class="call-timer">@callDuration</div>
+                </div>
+                <div class="header-actions">
+                    <button class="minimize-btn" @onclick="ToggleMinimize" title="Свернуть">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20"><polyline points="6 9 12 15 18 9" /></svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Основная область -->
+            <div class="discord-call-main">
+                @if (isRemoteScreenSharing)
+                {
+                    <div class="screen-share-viewer">
+                        <video id="remoteScreenVideo" autoplay playsinline></video>
+                        <div class="screen-share-info"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20"><rect x="2" y="3" width="20" height="14" rx="2" ry="2" /><line x1="8" y1="21" x2="16" y2="21" /><line x1="12" y1="17" x2="12" y2="21" /></svg><span>@TargetName демонстрирует экран</span></div>
+                    </div>
+                }
+                else if (isScreenSharing)
+                {
+                    <div class="screen-share-viewer">
+                        <video id="screenShareVideo" autoplay playsinline muted></video>
+                        <div class="screen-share-info"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20"><rect x="2" y="3" width="20" height="14" rx="2" ry="2" /><line x1="8" y1="21" x2="16" y2="21" /><line x1="12" y1="17" x2="12" y2="21" /></svg><span>Вы демонстрируете экран</span></div>
+                    </div>
+                }
+                else
+                {
+                    <div class="discord-call-avatars">
+                        <div class="discord-avatar-container">
+                            <div class="discord-avatar large @(remoteIsSpeaking ? "speaking" : "")">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
+                            </div>
+                            <div class="avatar-name">@TargetName</div>
+                            @if (remoteIsMuted) { <div class="avatar-status muted"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><line x1="1" y1="1" x2="23" y2="23" /><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6" /></svg></div> }
+                        </div>
+                        <div class="vs-divider"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="32" height="32"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" /></svg></div>
+                        <div class="discord-avatar-container">
+                            <div class="discord-avatar large @(isSpeaking ? "speaking" : "")">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
+                            </div>
+                            <div class="avatar-name">Вы</div>
+                            @if (isMuted) { <div class="avatar-status muted"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><line x1="1" y1="1" x2="23" y2="23" /><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6" /></svg></div> }
+                            @if (isDeafened) { <div class="avatar-status deafened"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><path d="M5.5 8.5L9 12l-3.5 3.5L2 12l3.5-3.5zM12 2l3.5 3.5L12 9 8.5 5.5 12 2zM18.5 8.5L22 12l-3.5 3.5L15 12l3.5-3.5zM12 15l3.5 3.5L12 22l-3.5-3.5L12 15z" /></svg></div> }
+                        </div>
+                    </div>
+                }
+            </div>
+
+            <!-- Панель управления -->
+            <div class="discord-call-controls">
+                <button class="discord-control-btn @(isMuted ? "active-danger" : "")" @onclick="ToggleMute" title="Микрофон">
+                    @if (isMuted) { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="1" y1="1" x2="23" y2="23" /><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6" /></svg> }
+                    else { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" /><path d="M19 10v2a7 7 0 0 1-14 0v-2" /></svg> }
+                </button>
+                <button class="discord-control-btn @(isDeafened ? "active-danger" : "")" @onclick="ToggleDeafen" title="Звук">
+                    @if (isDeafened) { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="1" y1="1" x2="23" y2="23" /><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" /></svg> }
+                    else { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 18v-6a9 9 0 0 1 18 0v6" /><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" /></svg> }
+                </button>
+                <button class="discord-control-btn @(isScreenSharing ? "active-primary" : "")" @onclick="ToggleScreenShare" title="Экран">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2" /><line x1="8" y1="21" x2="16" y2="21" /><line x1="12" y1="17" x2="12" y2="21" /></svg>
+                </button>
+                <button class="discord-control-btn" @onclick="OpenSettings" title="Настройки голоса">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3" /><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" /></svg>
+                </button>
+                <button class="discord-control-btn danger" @onclick="EndCall" title="Завершить">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91" /><line x1="1" y1="1" x2="23" y2="23" /></svg>
+                </button>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- СВЕРНУТЫЙ РЕЖИМ -->
+@if (isMinimized)
+{
+    <div class="minimized-call-bar">
+        <div class="mini-call-info" @onclick="ToggleMinimize" title="Развернуть">
+            <div class="mini-avatar @(isSpeaking ? "speaking" : "")">
+                <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" /></svg>
+            </div>
+            <div class="mini-text">
+                <span class="mini-name">@TargetName</span>
+                <span class="mini-timer">@callDuration</span>
+            </div>
+        </div>
+        <div class="mini-controls">
+            <button class="mini-btn @(isMuted ? "muted" : "")" @onclick="ToggleMute" title="Микрофон">
+                @if (isMuted) { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="1" y1="1" x2="23" y2="23" /><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6" /></svg> }
+                else { <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" /><path d="M19 10v2a7 7 0 0 1-14 0v-2" /></svg> }
+            </button>
+            <button class="mini-btn danger" @onclick="EndCall" title="Завершить">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.68 13.31a16 16 0 0 0 3.41 2.6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7 2 2 0 0 1 1.72 2v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.42 19.42 0 0 1-3.33-2.67m-2.67-3.34a19.79 19.79 0 0 1-3.07-8.63A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91" /><line x1="1" y1="1" x2="23" y2="23" /></svg>
+            </button>
+        </div>
+    </div>
+}
+
+<!-- МОДАЛЬНОЕ ОКНО НАСТРОЕК (DISCORD STYLE) -->
+@if (showSettings)
+{
+    <div class="settings-overlay" @onclick="CloseSettings">
+        <div class="discord-settings-modal" @onclick:stopPropagation>
+            <!-- Боковая панель -->
+            <div class="settings-sidebar">
+                <h3>Настройки</h3>
+                <div class="sidebar-item active">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" /><path d="M19 10v2a7 7 0 0 1-14 0v-2" /><line x1="12" y1="19" x2="12" y2="23" /><line x1="8" y1="23" x2="16" y2="23" /></svg>
+                    <span>Голос и видео</span>
+                </div>
+            </div>
+
+            <!-- Основной контент -->
+            <div class="settings-content-area">
+                <div class="settings-header">
+                    <h2>Голос и видео</h2>
+                    <button class="close-settings-btn" @onclick="CloseSettings">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="24" height="24"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+                    </button>
+                </div>
+
+                <div class="settings-body">
+                    <!-- Устройства ввода -->
+                    <div class="setting-group">
+                        <label class="setting-label">УСТРОЙСТВО ВВОДА</label>
+                        <select class="discord-select" value="@selectedInputDevice" @onchange="OnInputDeviceChanged">
+                            @foreach (var device in inputDevices)
+                            {
+                                <option value="@device.DeviceId">@device.Label</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="setting-group">
+                        <label class="setting-label">ГРОМКОСТЬ ВВОДА</label>
+                        <div class="volume-control-row">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20"><path d="M11 5L6 9H2v6h4l5 4V5z" /><path d="M15.54 8.46a5 5 0 0 1 0 7.07" /></svg>
+                            <input type="range" min="0" max="100" @bind="inputVolume" @bind:event="oninput" class="discord-slider" />
+                            <span class="volume-value">@inputVolume%</span>
+                        </div>
+                    </div>
+
+                    <!-- Проверка микрофона -->
+                    <div class="setting-group mic-test-group">
+                        <label class="setting-label">ДАВАЙТЕ ПРОВЕРИМ</label>
+                        <p class="setting-description">Мы проверим, работает ли ваш микрофон. Нажмите кнопку ниже и скажите что-нибудь.</p>
+                        
+                        <button class="discord-btn @(isTestingMic ? "disabled" : "primary")" @onclick="StartMicTest" disabled="@isTestingMic">
+                            @if (isTestingMic)
+                            {
+                                <span class="spinner"></span>
+                                <span>Запись... (@micTestSeconds сек)</span>
+                            }
+                            else
+                            {
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" /><path d="M19 10v2a7 7 0 0 1-14 0v-2" /></svg>
+                                <span>Давайте проверим</span>
+                            }
+                        </button>
+
+                        @if (!string.IsNullOrEmpty(micTestResult))
+                        {
+                            <div class="mic-test-result @(micTestSuccess ? "success" : "error")">
+                                @micTestResult
+                            </div>
+                        }
+                    </div>
+
+                    <div class="divider"></div>
+
+                    <!-- Устройства вывода -->
+                    <div class="setting-group">
+                        <label class="setting-label">УСТРОЙСТВО ВЫВОДА</label>
+                        <select class="discord-select" value="@selectedOutputDevice" @onchange="OnOutputDeviceChanged">
+                            @foreach (var device in outputDevices)
+                            {
+                                <option value="@device.DeviceId">@device.Label</option>
+                            }
+                        </select>
+                    </div>
+
+                    <div class="setting-group">
+                        <label class="setting-label">ГРОМКОСТЬ ВЫВОДА</label>
+                        <div class="volume-control-row">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="20" height="20"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" /><path d="M15.54 8.46a5 5 0 0 1 0 7.07" /><path d="M19.07 4.93a10 10 0 0 1 0 14.14" /></svg>
+                            <input type="range" min="0" max="100" @bind="outputVolume" @bind:event="oninput" class="discord-slider" />
+                            <span class="volume-value">@outputVolume%</span>
+                        </div>
+                    </div>
+
+                    <div class="setting-group">
+                        <button class="discord-btn secondary" @onclick="TestOutputSound">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><polygon points="5 3 19 12 5 21 5 3" /></svg>
+                            <span>Проверить звук</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public string TargetName { get; set; } = "";
+    [Parameter] public bool IsIncoming { get; set; }
+    [Parameter] public EventCallback OnEndCall { get; set; }
+    [Parameter] public EventCallback<bool> OnToggleScreenShare { get; set; }
+
+    private bool isMinimized = false;
+    private bool isRemoteScreenSharing = false;
+    private bool isMuted = false;
+    private bool isDeafened = false;
+    private bool isScreenSharing = false;
+    private bool isSpeaking = false;
+    private bool remoteIsSpeaking = false;
+    private bool remoteIsMuted = false;
+    private string callDuration = "00:00";
+    private System.Timers.Timer? timer;
+    private int seconds = 0;
+    private int micLevel = 0;
+    private System.Threading.Timer? micTimer;
+
+    // Настройки
+    private bool showSettings = false;
+    private List<AudioDevice> inputDevices = new();
+    private List<AudioDevice> outputDevices = new();
+    private string selectedInputDevice = "";
+    private string selectedOutputDevice = "";
+    private int inputVolume = 100;
+    private int outputVolume = 100;
+    
+    // Тест микрофона
+    private bool isTestingMic = false;
+    private int micTestSeconds = 0;
+    private string micTestResult = "";
+    private bool micTestSuccess = false;
+    private System.Timers.Timer? micTestTimer;
+    private DotNetObjectReference<ActiveCallModal>? _settingsDotNetRef;
+
+    public class AudioDevice
+    {
+        public string DeviceId { get; set; } = "";
+        public string Label { get; set; } = "";
+    }
+
+    private void ToggleMinimize() { isMinimized = !isMinimized; StateHasChanged(); }
+    private async Task ToggleMute() { isMuted = !isMuted; await JSRuntime.InvokeVoidAsync("toggleMicrophone", isMuted); }
+    private async Task ToggleDeafen() { isDeafened = !isDeafened; await JSRuntime.InvokeVoidAsync("toggleDeafen", isDeafened); if (isDeafened && !isMuted) { isMuted = true; await JSRuntime.InvokeVoidAsync("toggleMicrophone", true); } }
+    private async Task ToggleScreenShare() { isScreenSharing = !isScreenSharing; await OnToggleScreenShare.InvokeAsync(isScreenSharing); }
+    
+    private void OpenSettings() 
+    { 
+        showSettings = true; 
+        LoadAudioDevices();
+        StateHasChanged(); 
+    }
+    
+    private void CloseSettings() 
+    { 
+        showSettings = false; 
+        StopMicTest();
+        StateHasChanged(); 
+    }
+
+    private async Task LoadAudioDevices()
+    {
+        try
+        {
+            var devices = await JSRuntime.InvokeAsync<List<AudioDevice>>("getAudioDevices");
+            inputDevices = devices.Where(d => d.Label.Contains("microphone", StringComparison.OrdinalIgnoreCase) || d.Label.Contains("микрофон", StringComparison.OrdinalIgnoreCase) || d.Label.Contains("input", StringComparison.OrdinalIgnoreCase)).ToList();
+            outputDevices = devices.Where(d => d.Label.Contains("speaker", StringComparison.OrdinalIgnoreCase) || d.Label.Contains("headphone", StringComparison.OrdinalIgnoreCase) || d.Label.Contains("output", StringComparison.OrdinalIgnoreCase) || d.Label.Contains("динамик", StringComparison.OrdinalIgnoreCase)).ToList();
+
+            // Fallback если фильтры слишком строгие
+            if (!inputDevices.Any()) inputDevices = devices.Where(d => d.Label != "").Take(3).ToList();
+            if (!outputDevices.Any()) outputDevices = devices.Where(d => d.Label != "").Skip(3).Take(3).ToList();
+
+            if (inputDevices.Any() && string.IsNullOrEmpty(selectedInputDevice)) selectedInputDevice = inputDevices.First().DeviceId;
+            if (outputDevices.Any() && string.IsNullOrEmpty(selectedOutputDevice)) selectedOutputDevice = outputDevices.First().DeviceId;
+        }
+        catch (Exception ex) { Console.WriteLine($"Ошибка загрузки устройств: {ex.Message}"); }
+    }
+
+    private async Task OnInputDeviceChanged(ChangeEventArgs e)
+    {
+        selectedInputDevice = e.Value?.ToString() ?? "";
+        await JSRuntime.InvokeVoidAsync("switchMicrophone", selectedInputDevice);
+    }
+
+    private async Task OnOutputDeviceChanged(ChangeEventArgs e)
+    {
+        selectedOutputDevice = e.Value?.ToString() ?? "";
+        await JSRuntime.InvokeVoidAsync("switchSpeaker", selectedOutputDevice);
+    }
+
+    private async Task StartMicTest()
+    {
+        isTestingMic = true;
+        micTestSeconds = 3;
+        micTestResult = "";
+        StateHasChanged();
+
+        _settingsDotNetRef?.Dispose();
+        _settingsDotNetRef = DotNetObjectReference.Create(this);
+
+        try
+        {
+            await JSRuntime.InvokeVoidAsync("startMicRecording", _settingsDotNetRef, 3);
+            
+            micTestTimer = new System.Timers.Timer(1000);
+            micTestTimer.Elapsed += (s, e) =>
+            {
+                micTestSeconds--;
+                if (micTestSeconds <= 0)
+                {
+                    micTestTimer?.Stop();
+                    micTestTimer?.Dispose();
+                }
+                InvokeAsync(StateHasChanged);
+            };
+            micTestTimer.Start();
+        }
+        catch (Exception ex)
+        {
+            micTestResult = $"❌ Ошибка: {ex.Message}";
+            isTestingMic = false;
+            StateHasChanged();
+        }
+    }
+
+    [JSInvokable]
+    public async Task OnMicTestFinished(bool success, string message)
+    {
+        isTestingMic = false;
+        micTestSuccess = success;
+        micTestResult = message;
+        await InvokeAsync(StateHasChanged);
+    }
+
+    private void StopMicTest()
+    {
+        micTestTimer?.Stop();
+        micTestTimer?.Dispose();
+        isTestingMic = false;
+        JSRuntime.InvokeVoidAsync("stopMicRecording");
+    }
+
+    private async Task TestOutputSound()
+    {
+        await JSRuntime.InvokeVoidAsync("playTestSound", outputVolume);
+    }
+
+    private async Task EndCall()
+    {
+        timer?.Stop(); timer?.Dispose(); micTimer?.Dispose();
+        if (isScreenSharing) await JSRuntime.InvokeVoidAsync("stopScreenShare");
+        await JSRuntime.InvokeVoidAsync("cleanupMicrophoneAnalyzer");
+        await OnEndCall.InvokeAsync();
+    }
+
+    [JSInvokable] public void OnRemoteScreenShareStarted() { isRemoteScreenSharing = true; Task.Delay(100).ContinueWith(async _ => { await InvokeAsync(async () => { await JSRuntime.InvokeVoidAsync("attachRemoteScreenVideo"); StateHasChanged(); }); }); }
+    [JSInvokable] public void OnRemoteScreenShareStopped() { isRemoteScreenSharing = false; StateHasChanged(); }
+    [JSInvokable] public void OnScreenShareStopped() { isScreenSharing = false; StateHasChanged(); }
+
+    protected override void OnInitialized()
+    {
+        micTimer = new System.Threading.Timer(async _ => { try { var level = await JSRuntime.InvokeAsync<int>("getMicrophoneLevel"); micLevel = level; isSpeaking = level > 5; await InvokeAsync(StateHasChanged); } catch { } }, null, 0, 200);
+        timer = new System.Timers.Timer(1000);
+        timer.Elapsed += async (s, e) => { seconds++; callDuration = $"{seconds / 60:D2}:{seconds % 60:D2}"; await InvokeAsync(StateHasChanged); };
+        timer.Start();
+    }
+
+    public void Dispose() 
+    { 
+        timer?.Stop(); timer?.Dispose(); 
+        micTimer?.Dispose(); 
+        _settingsDotNetRef?.Dispose(); 
+    }
+}

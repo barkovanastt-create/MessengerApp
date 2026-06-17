@@ -1,0 +1,46 @@
+﻿@if (IsVisible)
+{
+    <div class="modal-overlay" @onclick="Close">
+        <div class="modal-content" @onclick:stopPropagation="true">
+            <button class="close-btn" @onclick="Close">
+                <i class="bi bi-x-lg"></i>
+            </button>
+            <div class="modal-header">
+                <h4>Создать папку</h4>
+            </div>
+            <div class="modal-body">
+                <div class="editor-field">
+                    <label>Название папки</label>
+                    <input type="text" @bind="folderName" @bind:event="oninput" placeholder="Моя папка" />
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-cancel" @onclick="Close">Отмена</button>
+                <button class="btn-continue" @onclick="CreateFolder">Создать</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsVisible { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<string> OnCreate { get; set; }
+
+    private string folderName = "";
+
+    private async Task CreateFolder()
+    {
+        if (!string.IsNullOrWhiteSpace(folderName))
+        {
+            await OnCreate.InvokeAsync(folderName);
+            folderName = "";
+            await Close();
+        }
+    }
+
+    private async Task Close()
+    {
+        await OnClose.InvokeAsync();
+    }
+}

@@ -1,0 +1,94 @@
+﻿@if (IsVisible)
+{
+    <div class="modal-overlay" @onclick="Close">
+        <div class="modal-content members-modal" @onclick:stopPropagation="true">
+            <div class="modal-header">
+                <h4>Участники сервера</h4>
+                <button class="close-btn" @onclick="Close">
+                    <i class="bi bi-x-lg"></i>
+                </button>
+            </div>
+
+            <div class="members-search">
+                <i class="bi bi-search"></i>
+                <input type="text" placeholder="Поиск участников" @bind="searchQuery" @bind:event="oninput" />
+            </div>
+
+            <div class="modal-body">
+                <div class="members-section">
+                    <h5>В сети — @onlineCount</h5>
+                    @foreach (var member in onlineMembers.Where(m => m.Name.Contains(searchQuery, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        <div class="member-item">
+                            <div class="member-avatar online">
+                                <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" fill="none" stroke="#ccc">
+                                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                                    <circle cx="12" cy="7" r="4" />
+                                </svg>
+                                <div class="status-dot"></div>
+                            </div>
+                            <div class="member-info">
+                                <div class="member-name">@member.Name</div>
+                                <div class="member-role">@member.Role</div>
+                            </div>
+                        </div>
+                    }
+                </div>
+
+                <div class="members-section">
+                    <h5>Не в сети — @offlineCount</h5>
+                    @foreach (var member in offlineMembers.Where(m => m.Name.Contains(searchQuery, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        <div class="member-item">
+                            <div class="member-avatar">
+                                <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" fill="none" stroke="#ccc">
+                                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                                    <circle cx="12" cy="7" r="4" />
+                                </svg>
+                            </div>
+                            <div class="member-info">
+                                <div class="member-name">@member.Name</div>
+                                <div class="member-role">@member.Role</div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsVisible { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private string searchQuery = "";
+
+    private List<MemberModel> onlineMembers = new()
+    {
+        new MemberModel { Name = "Анастасия Баркова", Role = "Владелец" },
+        new MemberModel { Name = "Иван Петров", Role = "Модератор" },
+        new MemberModel { Name = "Мария Сидорова", Role = "Участник" },
+    };
+
+    private List<MemberModel> offlineMembers = new()
+    {
+        new MemberModel { Name = "Алексей Козлов", Role = "Участник" },
+        new MemberModel { Name = "Елена Новикова", Role = "Участник" },
+        new MemberModel { Name = "Дмитрий Волков", Role = "Участник" },
+    };
+
+    private int onlineCount => onlineMembers.Count;
+    private int offlineCount => offlineMembers.Count;
+
+    private async Task Close()
+    {
+        await OnClose.InvokeAsync();
+    }
+
+    public class MemberModel
+    {
+        public string Name { get; set; } = "";
+        public string Role { get; set; } = "";
+    }
+}

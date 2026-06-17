@@ -1,0 +1,10 @@
+﻿@* Область сообщений *@
+<div class="messages-area">
+    <div class="system-message">
+        @Message
+    </div>
+</div>
+
+@code {
+    [Parameter] public string Message { get; set; } = "Это ваш личный чат! Вы можете писать заметки,<br>держать ссылки и файлы под рукой.";
+}

@@ -1,0 +1,201 @@
+﻿<div class="server-members-area">
+    <div class="members-header">
+        <div class="members-header-info">
+            <h5>Участники</h5>
+            <span>@totalCount участников на сервере</span>
+        </div>
+        <button class="invite-btn-small">
+            <i class="bi bi-person-plus"></i>
+            Пригласить
+        </button>
+    </div>
+
+    <div class="members-search">
+        <i class="bi bi-search"></i>
+        <input type="text" placeholder="Поиск участников" @bind="searchQuery" @bind:event="oninput" />
+    </div>
+
+    <div class="members-filter">
+        <div class="filter-item @(activeFilter == "all" ? "active" : "")" @onclick="SetFilterAll">Все</div>
+        <div class="filter-item @(activeFilter == "online" ? "active" : "")" @onclick="SetFilterOnline">В сети</div>
+        <div class="filter-item @(activeFilter == "offline" ? "active" : "")" @onclick="SetFilterOffline">Не в сети</div>
+    </div>
+
+    <div class="members-list">
+        @foreach (var group in filteredMembers.GroupBy(m => m.Role))
+        {
+            <div class="member-group">
+                <div class="member-group-header">
+                    <div class="group-color" style="background: @GetRoleColor(group.Key)"></div>
+                    <span>@group.Key — @group.Count()</span>
+                </div>
+                @foreach (var member in group)
+                {
+                    <div class="member-row" @onclick="@(() => SelectMember(member))">
+                        <div class="member-avatar @(member.IsOnline ? "online" : "")">
+                            <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" fill="none" stroke="#ccc">
+                                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                                <circle cx="12" cy="7" r="4" />
+                            </svg>
+                            @if (member.IsOnline)
+                            {
+                                <div class="status-dot"></div>
+                            }
+                        </div>
+                        <div class="member-row-info">
+                            <div class="member-row-name">
+                                @member.Name
+                                @if (member.IsOwner)
+                                {
+                                    <span class="owner-badge">
+                                        <i class="bi bi-crown"></i>
+                                    </span>
+                                }
+                            </div>
+                            <div class="member-row-status">
+                                @if (member.IsOnline)
+                                {
+                                    <span class="online-status">В сети</span>
+                                }
+                                else
+                                {
+                                    <span class="offline-status">Был(а) @member.LastSeen</span>
+                                }
+                            </div>
+                        </div>
+                        <div class="member-row-actions">
+                            <button class="member-action-btn" @onclick:stopPropagation="true" title="Написать">
+                                <i class="bi bi-chat-dots"></i>
+                            </button>
+                            <button class="member-action-btn" @onclick:stopPropagation="true" title="Ещё">
+                                <i class="bi bi-three-dots-vertical"></i>
+                            </button>
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+
+    @if (selectedMember != null)
+    {
+        <div class="member-editor-overlay" @onclick="CloseMemberEditor">
+            <div class="member-editor" @onclick:stopPropagation="true">
+                <button class="close-btn" @onclick="CloseMemberEditor">
+                    <i class="bi bi-x-lg"></i>
+                </button>
+                <div class="member-editor-header">
+                    <div class="member-editor-avatar">
+                        <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" fill="none" stroke="#ccc">
+                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                            <circle cx="12" cy="7" r="4" />
+                        </svg>
+                    </div>
+                    <h4>@selectedMember.Name</h4>
+                    <span class="member-editor-username">@@@selectedMember.Username</span>
+                </div>
+                <div class="member-editor-body">
+                    <div class="editor-field">
+                        <label>Роль на сервере</label>
+                        <div class="role-selector">
+                            @foreach (var role in RolesList)
+                            {
+                                var r = role;
+                                <div class="role-selector-item @(selectedMember.Role == r ? "active" : "")"
+                                     @onclick="@(() => selectedMember.Role = r)">
+                                    <div class="role-dot" style="background: @GetRoleColor(r)"></div>
+                                    <span>@r</span>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                    <div class="member-editor-actions">
+                        <button class="member-editor-btn">
+                            <i class="bi bi-ban"></i>
+                            Забанить
+                        </button>
+                        <button class="member-editor-btn danger">
+                            <i class="bi bi-box-arrow-right"></i>
+                            Кикнуть
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private string searchQuery = "";
+    private string activeFilter = "all";
+    private MemberModel? selectedMember;
+
+    private static readonly List<string> RolesList = new() { "Владелец", "Администратор", "Модератор", "Участник", "Гость" };
+
+    private List<MemberModel> members = new()
+    {
+        new MemberModel { Name = "Анастасия Баркова", Username = "anastasia", Role = "Владелец", IsOnline = true, IsOwner = true, LastSeen = "" },
+        new MemberModel { Name = "Иван Петров", Username = "ivan_p", Role = "Администратор", IsOnline = true, IsOwner = false, LastSeen = "" },
+        new MemberModel { Name = "Мария Сидорова", Username = "masha_s", Role = "Модератор", IsOnline = true, IsOwner = false, LastSeen = "" },
+        new MemberModel { Name = "Алексей Козлов", Username = "alex_k", Role = "Участник", IsOnline = false, IsOwner = false, LastSeen = "2 часа назад" },
+        new MemberModel { Name = "Елена Новикова", Username = "elena_n", Role = "Участник", IsOnline = false, IsOwner = false, LastSeen = "Вчера" },
+        new MemberModel { Name = "Дмитрий Волков", Username = "dmitry_v", Role = "Участник", IsOnline = true, IsOwner = false, LastSeen = "" },
+        new MemberModel { Name = "Ольга Белова", Username = "olga_b", Role = "Гость", IsOnline = false, IsOwner = false, LastSeen = "3 дня назад" },
+        new MemberModel { Name = "Сергей Кузнецов", Username = "sergey_k", Role = "Участник", IsOnline = false, IsOwner = false, LastSeen = "Неделю назад" },
+    };
+
+    private int totalCount => members.Count;
+
+    private List<MemberModel> filteredMembers => members
+        .Where(m => m.Name.Contains(searchQuery, StringComparison.OrdinalIgnoreCase) ||
+                   m.Username.Contains(searchQuery, StringComparison.OrdinalIgnoreCase))
+        .Where(m => activeFilter == "all" ||
+                   (activeFilter == "online" && m.IsOnline) ||
+                   (activeFilter == "offline" && !m.IsOnline))
+        .ToList();
+
+    private string GetRoleColor(string role)
+    {
+        return role switch
+        {
+            "Владелец" => "#e74c3c",
+            "Администратор" => "#f39c12",
+            "Модератор" => "#2ecc71",
+            "Участник" => "#4a6cf7",
+            "Гость" => "#607d8b",
+            _ => "#4a6cf7"
+        };
+    }
+
+    private void SelectMember(MemberModel member)
+    {
+        selectedMember = new MemberModel
+        {
+            Name = member.Name,
+            Username = member.Username,
+            Role = member.Role,
+            IsOnline = member.IsOnline,
+            IsOwner = member.IsOwner,
+            LastSeen = member.LastSeen
+        };
+    }
+
+    private void CloseMemberEditor()
+    {
+        selectedMember = null;
+    }
+
+    private void SetFilterAll() => activeFilter = "all";
+    private void SetFilterOnline() => activeFilter = "online";
+    private void SetFilterOffline() => activeFilter = "offline";
+
+    public class MemberModel
+    {
+        public string Name { get; set; } = "";
+        public string Username { get; set; } = "";
+        public string Role { get; set; } = "";
+        public bool IsOnline { get; set; }
+        public bool IsOwner { get; set; }
+        public string LastSeen { get; set; } = "";
+    }
+}

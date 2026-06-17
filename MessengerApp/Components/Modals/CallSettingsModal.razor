@@ -1,0 +1,139 @@
+﻿@if (IsVisible)
+{
+    <div class="modal-overlay" @onclick="Close">
+        <div class="modal-content call-settings-modal" @onclick:stopPropagation="true">
+            <button class="close-btn" @onclick="Close">
+                <i class="bi bi-x-lg"></i>
+            </button>
+            <div class="modal-header">
+                <h4>Настройки звонка</h4>
+            </div>
+            <div class="modal-body">
+                <div class="call-settings-section">
+                    <h5>Микрофон</h5>
+                    <div class="device-selector">
+                        <select @bind="selectedMic">
+                            @foreach (var mic in microphones)
+                            {
+                                <option value="@mic">@mic</option>
+                            }
+                        </select>
+                        <button class="test-btn" @onclick="TestMic">
+                            <i class="bi bi-play-circle"></i>
+                            Тест
+                        </button>
+                    </div>
+                    <div class="volume-control">
+                        <label>Громкость ввода</label>
+                        <input type="range" min="0" max="100" @bind="micVolume" />
+                        <span>@micVolume%</span>
+                    </div>
+                </div>
+
+                <div class="call-settings-section">
+                    <h5>Наушники</h5>
+                    <div class="device-selector">
+                        <select @bind="selectedHeadphones">
+                            @foreach (var hp in headphones)
+                            {
+                                <option value="@hp">@hp</option>
+                            }
+                        </select>
+                        <button class="test-btn" @onclick="TestHeadphones">
+                            <i class="bi bi-play-circle"></i>
+                            Тест
+                        </button>
+                    </div>
+                    <div class="volume-control">
+                        <label>Громкость вывода</label>
+                        <input type="range" min="0" max="100" @bind="headphonesVolume" />
+                        <span>@headphonesVolume%</span>
+                    </div>
+                </div>
+
+                <div class="call-settings-section">
+                    <h5>Камера</h5>
+                    <div class="device-selector">
+                        <select @bind="selectedCamera">
+                            @foreach (var cam in cameras)
+                            {
+                                <option value="@cam">@cam</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="camera-preview">
+                        <div class="preview-placeholder">
+                            <i class="bi bi-camera-video"></i>
+                            <span>Предпросмотр камеры</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="call-settings-section">
+                    <h5>Дополнительно</h5>
+                    <div class="setting-toggle">
+                        <span>Шумоподавление</span>
+                        <div class="toggle-switch @(noiseSuppression ? "active" : "")" @onclick="ToggleNoiseSuppression">
+                            <div class="toggle-slider"></div>
+                        </div>
+                    </div>
+                    <div class="setting-toggle">
+                        <span>Автоматическая регулировка громкости</span>
+                        <div class="toggle-switch @(autoGain ? "active" : "")" @onclick="ToggleAutoGain">
+                            <div class="toggle-slider"></div>
+                        </div>
+                    </div>
+                    <div class="setting-toggle">
+                        <span>Эхоподавление</span>
+                        <div class="toggle-switch @(echoCancellation ? "active" : "")" @onclick="ToggleEchoCancellation">
+                            <div class="toggle-slider"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-cancel" @onclick="Close">Закрыть</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsVisible { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private string selectedMic = "Встроенный микрофон";
+    private string selectedHeadphones = "Встроенные наушники";
+    private string selectedCamera = "Встроенная камера";
+    private int micVolume = 80;
+    private int headphonesVolume = 70;
+    private bool noiseSuppression = true;
+    private bool autoGain = true;
+    private bool echoCancellation = true;
+
+    private List<string> microphones = new()
+    {
+        "Встроенный микрофон", "USB Микрофон", "Bluetooth Гарнитура"
+    };
+
+    private List<string> headphones = new()
+    {
+        "Встроенные наушники", "USB Наушники", "Bluetooth Гарнитура"
+    };
+
+    private List<string> cameras = new()
+    {
+        "Встроенная камера", "USB Камера"
+    };
+
+    private void TestMic() { }
+    private void TestHeadphones() { }
+    private void ToggleNoiseSuppression() => noiseSuppression = !noiseSuppression;
+    private void ToggleAutoGain() => autoGain = !autoGain;
+    private void ToggleEchoCancellation() => echoCancellation = !echoCancellation;
+
+    private async Task Close()
+    {
+        await OnClose.InvokeAsync();
+    }
+}

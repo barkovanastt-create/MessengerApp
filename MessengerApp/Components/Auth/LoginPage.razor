@@ -1,0 +1,721 @@
+﻿@page "/"
+@inject NavigationManager Navigation
+@inject IJSRuntime JSRuntime
+@inject MessengerApp.Services.ApiService Api
+@implements IDisposable
+
+<div class="auth-page">
+    <div class="auth-container">
+        @if (step == AuthStep.Email)
+        {
+            <div class="auth-card animate-fade-in">
+                <div class="auth-header">
+                    <div class="auth-logo">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="#4a6cf7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="10" />
+                            <path d="M2 12h20" />
+                            <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+                        </svg>
+                    </div>
+                    <h2>Вход в аккаунт</h2>
+                    <p>Введите вашу почту для входа</p>
+                </div>
+
+                <div class="auth-body">
+                    <div class="form-group">
+                        <label>Электронная почта</label>
+                        <div class="input-with-icon">
+                            <i class="bi bi-envelope"></i>
+                            <input type="email"
+                                   @bind="email"
+                                   @bind:event="oninput"
+                                   placeholder="name@example.com"
+                                   @onkeydown="HandleEnter" />
+                        </div>
+                    </div>
+
+                    @if (!string.IsNullOrEmpty(errorMessage))
+                    {
+                        <div class="error-message">
+                            <i class="bi bi-exclamation-circle"></i>
+                            <span>@errorMessage</span>
+                        </div>
+                    }
+
+                    <button class="btn-primary btn-full" @onclick="HandleEmailSubmit" disabled="@isLoading">
+                        @if (isLoading)
+                        {
+                            <span class="loading-spinner"></span>
+                            <span>Проверка...</span>
+                        }
+                        else
+                        {
+                            <span>Продолжить</span>
+                            <i class="bi bi-arrow-right"></i>
+                        }
+                    </button>
+
+                    <div class="auth-divider">
+                        <span>или</span>
+                    </div>
+
+                    <button class="btn-secondary btn-full" @onclick="ShowRegister">
+                        <i class="bi bi-person-plus"></i>
+                        Создать аккаунт
+                    </button>
+                </div>
+            </div>
+        }
+        else if (step == AuthStep.Password)
+        {
+            <div class="auth-card animate-slide-up">
+                <button class="back-btn" @onclick="BackToEmail" type="button">
+                    <i class="bi bi-arrow-left"></i>
+                </button>
+
+                <div class="auth-header">
+                    <div class="user-email-display">
+                        <i class="bi bi-envelope-check"></i>
+                        <span>@email</span>
+                    </div>
+                    <h2>Введите пароль</h2>
+                    <p>Введите пароль для входа в аккаунт</p>
+                </div>
+
+                <div class="auth-body">
+                    <div class="form-group">
+                        <label>Пароль</label>
+                        <div class="input-with-icon">
+                            <i class="bi bi-lock"></i>
+                            <input type="@passwordInputType"
+                                   @bind="password"
+                                   @bind:event="oninput"
+                                   placeholder="••••••••"
+                                   @onkeydown="HandleEnter" />
+                            <button class="password-toggle" @onclick="TogglePassword" type="button">
+                                <i class="bi @(showPassword ? "bi-eye-slash" : "bi-eye")"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    @if (!string.IsNullOrEmpty(errorMessage))
+                    {
+                        <div class="error-message">
+                            <i class="bi bi-exclamation-circle"></i>
+                            <span>@errorMessage</span>
+                        </div>
+                    }
+
+                    <button class="btn-primary btn-full" @onclick="HandleLogin" disabled="@isLoading">
+                        @if (isLoading)
+                        {
+                            <span class="loading-spinner"></span>
+                            <span>Вход...</span>
+                        }
+                        else
+                        {
+                            <span>Войти</span>
+                            <i class="bi bi-box-arrow-in-right"></i>
+                        }
+                    </button>
+
+                    <button class="btn-link" @onclick="ForgotPassword" type="button">
+                        Забыли пароль?
+                    </button>
+                </div>
+            </div>
+        }
+        else if (step == AuthStep.Register)
+        {
+            <div class="auth-card animate-slide-up">
+                <button class="back-btn" @onclick="BackToEmail" type="button">
+                    <i class="bi bi-arrow-left"></i>
+                </button>
+
+                <div class="auth-header">
+                    <h2>Создание аккаунта</h2>
+                    <p>Заполните данные для регистрации</p>
+                </div>
+
+                <div class="auth-body">
+                    <!-- Отображаемое имя -->
+                    <div class="form-group">
+                        <label>Отображаемое имя</label>
+                        <div class="input-with-icon">
+                            <i class="bi bi-person"></i>
+                            <input type="text"
+                                   @bind="displayName"
+                                   @bind:event="oninput"
+                                   placeholder="Как вас называть?" />
+                        </div>
+                        <div class="field-hint">Это имя будут видеть другие пользователи</div>
+                    </div>
+
+                    <!-- Уникальный username -->
+                    <div class="form-group">
+                        <label>Username</label>
+                        <div class="input-with-icon">
+                            <i class="bi bi-at"></i>
+                            <input type="text"
+                                   value="@username"
+                                   @oninput="CheckUsernameAvailability"
+                                   placeholder="уникальное_имя" />
+                            @if (usernameStatus == "checking")
+                            {
+                                <span class="username-status checking">
+                                    <span class="loading-spinner-small"></span>
+                                </span>
+                            }
+                            else if (usernameStatus == "available")
+                            {
+                                <i class="bi bi-check-circle username-status available"></i>
+                            }
+                            else if (usernameStatus == "taken")
+                            {
+                                <i class="bi bi-x-circle username-status taken"></i>
+                            }
+                        </div>
+                        <div class="field-hint">
+                            Только латинские буквы, цифры, _ и . (3-32 символа)
+                            @if (usernameStatus == "taken")
+                            {
+                                <span class="hint-error"> — этот username занят</span>
+                            }
+                            else if (usernameStatus == "available")
+                            {
+                                <span class="hint-success"> — доступен!</span>
+                            }
+                        </div>
+                    </div>
+
+                    <!-- Email -->
+                    <div class="form-group">
+                        <label>Электронная почта</label>
+                        <div class="input-with-icon">
+                            <i class="bi bi-envelope"></i>
+                            <input type="email"
+                                   @bind="email"
+                                   @bind:event="oninput"
+                                   placeholder="name@example.com" />
+                        </div>
+                    </div>
+
+                    <!-- Пароль -->
+                    <div class="form-group">
+                        <label>Пароль</label>
+                        <div class="input-with-icon">
+                            <i class="bi bi-lock"></i>
+                            <input type="@passwordInputType"
+                                   @bind="password"
+                                   @bind:event="oninput"
+                                   placeholder="Минимум 8 символов" />
+                            <button class="password-toggle" @onclick="TogglePassword" type="button">
+                                <i class="bi @(showPassword ? "bi-eye-slash" : "bi-eye")"></i>
+                            </button>
+                        </div>
+                        <div class="password-strength">
+                            <div class="strength-bar @(GetPasswordStrength())"></div>
+                        </div>
+                    </div>
+
+                    <!-- Подтверждение пароля -->
+                    <div class="form-group">
+                        <label>Подтверждение пароля</label>
+                        <div class="input-with-icon">
+                            <i class="bi bi-lock-fill"></i>
+                            <input type="@passwordInputType"
+                                   @bind="confirmPassword"
+                                   @bind:event="oninput"
+                                   placeholder="Повторите пароль" />
+                        </div>
+                    </div>
+
+                    <!-- Согласие -->
+                    <div class="checkbox-group">
+                        <label class="checkbox-label">
+                            <input type="checkbox" @bind="agreeToTerms" />
+                            <span>Я согласен с <a href="#">условиями использования</a> и <a href="#">политикой конфиденциальности</a></span>
+                        </label>
+                    </div>
+
+                    @if (!string.IsNullOrEmpty(errorMessage))
+                    {
+                        <div class="error-message">
+                            <i class="bi bi-exclamation-circle"></i>
+                            <span>@errorMessage</span>
+                        </div>
+                    }
+
+                    <button class="btn-primary btn-full"
+                            @onclick="HandleRegister"
+                            disabled="@(isLoading || !IsFormValid)">
+                        @if (isLoading)
+                        {
+                            <span class="loading-spinner"></span>
+                            <span>Создание...</span>
+                        }
+                        else
+                        {
+                            <span>Создать аккаунт</span>
+                            <i class="bi bi-check-lg"></i>
+                        }
+                    </button>
+
+                    
+                </div>
+            </div>
+        }
+        else if (step == AuthStep.Verification)
+        {
+            <div class="auth-card animate-slide-up">
+                <div class="auth-header">
+                    <div class="verification-icon">
+                        <i class="bi bi-envelope-paper"></i>
+                    </div>
+                    <h2>Подтверждение почты</h2>
+                    <p>Мы отправили код подтверждения на<br><strong>@email</strong></p>
+                </div>
+
+                <div class="auth-body">
+                    <div class="verification-code-input" id="code-container">
+                        @for (int i = 0; i < 6; i++)
+                        {
+                            <input type="text"
+                                   id="code-input-@i"
+                                   maxlength="1"
+                                   inputmode="numeric"
+                                   class="code-input"
+                                   autocomplete="off" />
+                        }
+                    </div>
+
+                    @if (!string.IsNullOrEmpty(errorMessage))
+                    {
+                        <div class="error-message">
+                            <i class="bi bi-exclamation-circle"></i>
+                            <span>@errorMessage</span>
+                        </div>
+                    }
+
+                    <button class="btn-primary btn-full" @onclick="HandleVerification" disabled="@isLoading">
+                        @if (isLoading)
+                        {
+                            <span class="loading-spinner"></span>
+                            <span>Проверка...</span>
+                        }
+                        else
+                        {
+                            <span>Подтвердить</span>
+                            <i class="bi bi-check-lg"></i>
+                        }
+                    </button>
+
+                    <div class="verification-resend">
+                        @if (canResend)
+                        {
+                            <button class="btn-link" @onclick="ResendCode" type="button">
+                                <i class="bi bi-arrow-clockwise"></i>
+                                Отправить код повторно
+                            </button>
+                        }
+                        else
+                        {
+                            <p>Отправить код повторно через <strong>@resendTimer</strong> сек.</p>
+                        }
+                    </div>
+
+                    <button class="btn-link" @onclick="BackToEmail" type="button">
+                        Изменить почту
+                    </button>
+                </div>
+            </div>
+        }
+        else if (step == AuthStep.Success)
+        {
+            <div class="auth-card animate-scale-in">
+                <div class="auth-header">
+                    <div class="success-icon">
+                        <i class="bi bi-check-circle"></i>
+                    </div>
+                    <h2>Готово!</h2>
+                    <p>Ваш аккаунт успешно создан</p>
+                </div>
+
+                <div class="auth-body">
+                    <button class="btn-primary btn-full" @onclick="GoToApp">
+                        <span>Перейти в приложение</span>
+                        <i class="bi bi-box-arrow-up-right"></i>
+                    </button>
+                </div>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    private AuthStep step = AuthStep.Email;
+    private string email = "";
+    private string password = "";
+    private string confirmPassword = "";
+    private string displayName = "";      // ← ДОБАВЛЕНО
+    private string username = "";
+    private bool showPassword = false;
+    private bool agreeToTerms = false;
+    private bool isLoading = false;
+    private string errorMessage = "";
+    private bool canResend = true;
+    private int resendTimer = 60;
+    private CancellationTokenSource? timerCts;
+    
+    // Статус проверки username: "", "checking", "available", "taken"
+    private string usernameStatus = "";   // ← ДОБАВЛЕНО
+    private CancellationTokenSource? usernameCheckCts;  // ← ДОБАВЛЕНО
+
+    private string passwordInputType => showPassword ? "text" : "password";
+
+    // Проверка валидности формы
+    private bool IsFormValid =>
+        !string.IsNullOrWhiteSpace(displayName) &&
+        !string.IsNullOrWhiteSpace(username) &&
+        IsValidUsername(username) &&
+        usernameStatus != "taken" &&           
+        !string.IsNullOrWhiteSpace(email) &&
+        email.Contains("@") &&
+        password.Length >= 8 &&
+        password == confirmPassword &&
+        agreeToTerms;
+
+    // Валидация username
+    private bool IsValidUsername(string value)
+    {
+        return System.Text.RegularExpressions.Regex.IsMatch(value, @"^[a-zA-Z0-9_.]{3,32}$");
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var token = await JSRuntime.InvokeAsync<string>("localStorage.getItem", "token");
+        if (!string.IsNullOrEmpty(token))
+        {
+            await Api.SetTokenAsync(token);
+            Navigation.NavigateTo("/messenger");
+        }
+    }
+
+    public void Dispose()
+    {
+        timerCts?.Cancel();
+        timerCts?.Dispose();
+        usernameCheckCts?.Cancel();   // ← ДОБАВЛЕНО
+        usernameCheckCts?.Dispose();  // ← ДОБАВЛЕНО
+    }
+
+    // Проверка username в реальном времени
+    private async Task CheckUsernameAvailability(ChangeEventArgs e)
+    {
+        username = e.Value?.ToString() ?? "";
+        
+        usernameCheckCts?.Cancel();
+        usernameCheckCts = new CancellationTokenSource();
+        var token = usernameCheckCts.Token;
+
+        if (string.IsNullOrWhiteSpace(username))
+        {
+            usernameStatus = "";
+            return;
+        }
+
+        if (!IsValidUsername(username))
+        {
+            usernameStatus = username.Length >= 3 ? "invalid" : "";
+            return;
+        }
+
+        usernameStatus = "checking";
+
+        try
+        {
+            await Task.Delay(500, token);
+            if (token.IsCancellationRequested) return;
+
+            var result = await Api.CheckUsernameAsync(username);
+            if (token.IsCancellationRequested) return;
+
+            if (result != null)
+            {
+                usernameStatus = result.Available ? "available" : "taken";
+            }
+            else
+            {
+                usernameStatus = "available";
+            }
+        }
+        catch (TaskCanceledException) { }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Username check error: {ex.Message}");
+            // ← FALLBACK при ошибке
+            usernameStatus = "available";
+        }
+    }
+
+    private void HandleEnter(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            if (step == AuthStep.Email) HandleEmailSubmit();
+            else if (step == AuthStep.Password) HandleLogin();
+        }
+    }
+
+    private async Task HandleEmailSubmit()
+    {
+        if (string.IsNullOrWhiteSpace(email) || !email.Contains("@"))
+        {
+            errorMessage = "Введите корректный email";
+            return;
+        }
+
+        isLoading = true;
+        errorMessage = "";
+        Console.WriteLine("🟢 [UI] HandleEmailSubmit STARTED");
+
+        try
+        {
+            Console.WriteLine($"🟢 [UI] Calling CheckEmailAsync for: {email}");
+            var result = await Api.CheckEmailAsync(email);
+            Console.WriteLine($"🟢 [UI] CheckEmailAsync returned: {(result == null ? "NULL" : $"Exists={result.Exists}")}");
+        
+            if (result != null && result.Exists)
+            {
+                Console.WriteLine("🟢 [UI] Email exists → going to Password step");
+                step = AuthStep.Password;
+            }
+            else if (result != null)
+            {
+                Console.WriteLine("🟢 [UI] Email not exists → going to Verification");
+                step = AuthStep.Verification;
+                StartResendTimer();
+                await Task.Delay(100);
+                await JSRuntime.InvokeVoidAsync("initCodeInputs");
+            }
+            else
+            {
+                Console.WriteLine("🟢 [UI] result is NULL → showing error");
+                errorMessage = "Не удалось связаться с сервером. Проверьте что API запущен.";
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"🔴 [UI] EXCEPTION in HandleEmailSubmit: {ex.Message}");
+            errorMessage = $"Ошибка: {ex.Message}";
+        }
+        finally
+        {
+            isLoading = false;
+            Console.WriteLine("🟢 [UI] HandleEmailSubmit FINISHED");
+            StateHasChanged();
+        }
+    }
+
+    private async Task HandleLogin()
+    {
+        if (string.IsNullOrWhiteSpace(password))
+        {
+            errorMessage = "Введите пароль";
+            return;
+        }
+
+        isLoading = true;
+        errorMessage = "";
+
+        try
+        {
+            var (result, error) = await Api.LoginAsync(email, password);
+
+            if (result?.Token != null)
+            {
+                Navigation.NavigateTo("/messenger");
+            }
+            else if (error?.Contains("EMAIL_NOT_CONFIRMED") == true)
+            {
+                step = AuthStep.Verification;
+                StartResendTimer();
+                await Task.Delay(100);
+                await JSRuntime.InvokeVoidAsync("initCodeInputs");
+                errorMessage = "Подтвердите ваш email";
+            }
+            else
+            {
+                errorMessage = error ?? "Неверный email или пароль";
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = "Ошибка соединения с сервером";
+            Console.WriteLine($"Error: {ex.Message}");
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private void ShowRegister()
+    {
+        step = AuthStep.Register;
+        errorMessage = "";
+    }
+
+    private void BackToEmail()
+    {
+        step = AuthStep.Email;
+        password = "";
+        confirmPassword = "";
+        displayName = "";       // ← ДОБАВЛЕНО
+        username = "";
+        usernameStatus = "";    // ← ДОБАВЛЕНО
+        errorMessage = "";
+        timerCts?.Cancel();
+        canResend = true;
+        resendTimer = 60;
+    }
+
+    private async Task HandleRegister()
+    {
+        if (!IsFormValid)
+        {
+            errorMessage = "Заполните все поля корректно";
+            return;
+        }
+
+        isLoading = true;
+        errorMessage = "";
+
+        try
+        {
+            // Передаём 4 параметра: email, displayName, username, password
+            var (result, error) = await Api.RegisterAsync(email, displayName, username, password);
+
+            if (result != null)
+            {
+                step = AuthStep.Verification;
+                StartResendTimer();
+                await Task.Delay(100);
+                await JSRuntime.InvokeVoidAsync("initCodeInputs");
+            }
+            else
+            {
+                errorMessage = error ?? "Ошибка регистрации";
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = "Ошибка соединения с сервером";
+            Console.WriteLine($"Error: {ex.Message}");
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task HandleVerification()
+    {
+        try
+        {
+            var code = await JSRuntime.InvokeAsync<string>("getCodeValue");
+
+            isLoading = true;
+            errorMessage = "";
+
+            var (verifyResult, error) = await Api.VerifyEmailAsync(email, code);
+
+            if (verifyResult?.Success == true && verifyResult.Token != null)
+            {
+                await Api.SetTokenAsync(verifyResult.Token);
+                Navigation.NavigateTo("/messenger");
+            }
+            else
+            {
+                errorMessage = error ?? "Неверный код подтверждения";
+                await JSRuntime.InvokeVoidAsync("clearCodeInputs");
+            }
+        }
+        catch (Exception ex)
+        {
+            errorMessage = "Ошибка соединения с сервером";
+            Console.WriteLine($"Error: {ex.Message}");
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+    private async Task ResendCode()
+    {
+        try
+        {
+            canResend = false;
+            resendTimer = 60;
+
+            await Api.ResendConfirmationAsync(email);
+
+            StartResendTimer();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = "Ошибка при отправке кода";
+            Console.WriteLine($"Error: {ex.Message}");
+        }
+    }
+
+    private void StartResendTimer()
+    {
+        timerCts?.Cancel();
+        timerCts = new CancellationTokenSource();
+
+        _ = Task.Run(async () =>
+        {
+            while (resendTimer > 0 && !timerCts.Token.IsCancellationRequested)
+            {
+                await Task.Delay(1000, timerCts.Token);
+                resendTimer--;
+                if (resendTimer <= 0)
+                {
+                    canResend = true;
+                }
+                await InvokeAsync(StateHasChanged);
+            }
+        }, timerCts.Token);
+    }
+
+    private void TogglePassword() => showPassword = !showPassword;
+
+    private void ForgotPassword()
+    {
+        errorMessage = "Функция восстановления пароля будет доступна soon";
+    }
+
+    private string GetPasswordStrength()
+    {
+        if (string.IsNullOrEmpty(password)) return "";
+        if (password.Length < 6) return "weak";
+        if (password.Length < 10) return "medium";
+        return "strong";
+    }
+
+    private void GoToApp()
+    {
+        Navigation.NavigateTo("/messenger");
+    }
+
+    private enum AuthStep
+    {
+        Email,
+        Password,
+        Register,
+        Verification,
+        Success
+    }
+}

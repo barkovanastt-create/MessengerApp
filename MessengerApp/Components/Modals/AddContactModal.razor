@@ -1,0 +1,167 @@
+﻿@using MessengerApp.Services
+@implements IDisposable
+
+@if (IsVisible)
+{
+    <div class="modal-overlay" @onclick="CloseModal">
+        <div class="modal-content add-contact-modal" @onclick:stopPropagation="true">
+            <button class="close-btn" @onclick="CloseModal">
+                <i class="bi bi-x-lg"></i>
+            </button>
+
+            <div class="modal-header">
+                <h4>Добавить контакт</h4>
+                <p>Найдите пользователя по username или email</p>
+            </div>
+
+            <div class="modal-body">
+                <div class="search-input-large">
+                    <i class="bi bi-search"></i>
+                    <input type="text"
+                           value="@searchQuery"
+                           @oninput="OnSearchInput"
+                           placeholder="Введите username или email..." />
+                </div>
+
+                @if (isSearching)
+                {
+                    <div class="search-loading">
+                        <div class="loading-spinner"></div>
+                        <span>Поиск...</span>
+                    </div>
+                }
+                else if (searchResults != null && searchResults.Any())
+                {
+                    <div class="search-results">
+                        @foreach (var user in searchResults)
+                        {
+                            <div class="search-result-item">
+                                <div class="result-avatar">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="#ccc" stroke-width="2">
+                                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                                        <circle cx="12" cy="7" r="4" />
+                                    </svg>
+                                </div>
+                                <div class="result-content">
+                                    <div class="result-header">
+                                        <span class="result-author">@user.DisplayName</span>
+                                        <span class="result-username">@@@user.Username</span>
+                                    </div>
+                                    <div class="result-email">@user.Email</div>
+                                </div>
+                                <button class="add-contact-btn"
+                                        @onclick="@(() => AddContact(user.Id, user.DisplayName))"
+                                        disabled="@user.IsAlreadyContact">
+                                    @if (user.IsAlreadyContact)
+                                    {
+                                        <span>Уже в контактах</span>
+                                    }
+                                    else
+                                    {
+                                        <i class="bi bi-person-plus"></i>
+                                        <span>Добавить</span>
+                                    }
+                                </button>
+                            </div>
+                        }
+                    </div>
+                }
+                else if (!string.IsNullOrEmpty(searchQuery) && !isSearching)
+                {
+                    <div class="search-empty">
+                        <i class="bi bi-person-x"></i>
+                        <p>Пользователи не найдены</p>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsVisible { get; set; }
+    [Parameter] public EventCallback<bool> IsVisibleChanged { get; set; }
+    [Parameter] public EventCallback<string> OnContactAdded { get; set; }
+    [Inject] private ApiService Api { get; set; } = default!;
+
+    private string searchQuery = "";
+    private List<ApiService.UserSearchResult>? searchResults;
+    private bool isSearching = false;
+    private CancellationTokenSource? searchCts;
+
+    public void Dispose()
+    {
+        searchCts?.Cancel();
+        searchCts?.Dispose();
+    }
+
+    private async Task OnSearchInput(ChangeEventArgs e)
+    {
+        searchQuery = e.Value?.ToString() ?? "";
+
+        searchCts?.Cancel();
+        searchCts = new CancellationTokenSource();
+        var token = searchCts.Token;
+
+        if (string.IsNullOrWhiteSpace(searchQuery))
+        {
+            searchResults = null;
+            isSearching = false;
+            return;
+        }
+
+        isSearching = true;
+        StateHasChanged();
+
+        try
+        {
+            await Task.Delay(500, token);
+            if (token.IsCancellationRequested) return;
+
+            var results = await Api.SearchUsersAsync(searchQuery);
+            if (token.IsCancellationRequested) return;
+
+            searchResults = results?.ToList() ?? new List<ApiService.UserSearchResult>();
+        }
+        catch (TaskCanceledException) { }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Search error: {ex.Message}");
+            searchResults = new List<ApiService.UserSearchResult>();
+        }
+        finally
+        {
+            isSearching = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task AddContact(string userId, string displayName)
+    {
+        try
+        {
+            var (success, error) = await Api.AddContactByUserIdAsync(userId);
+            if (success)
+            {
+                await OnContactAdded.InvokeAsync(displayName);
+                await CloseModal();
+            }
+            else
+            {
+                Console.WriteLine($"Failed to add contact: {error}");
+            }
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"Add contact error: {ex.Message}");
+        }
+    }
+
+    private async Task CloseModal()
+    {
+        IsVisible = false;
+        searchQuery = "";
+        searchResults = null;
+        await IsVisibleChanged.InvokeAsync(false);
+    }
+}

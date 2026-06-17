@@ -1,0 +1,112 @@
+﻿<div class="server-sidebar">
+    <div class="server-header">
+        <h5>@ServerName</h5>
+    </div>
+
+    <div class="server-actions">
+        <button class="invite-btn" @onclick="OnInviteClick">
+            <i class="bi bi-person-plus"></i>
+            Пригласить людей
+        </button>
+    </div>
+
+    <div class="server-menu">
+        <div class="menu-item" @onclick="OnMembersClick">
+            <i class="bi bi-people"></i>
+            <span>Участники</span>
+        </div>
+        <div class="menu-item" @onclick="OnRolesClick">
+            <i class="bi bi-shield-lock"></i>
+            <span>Роли</span>
+        </div>
+        <div class="menu-item" @onclick="OnSettingsClick">
+            <i class="bi bi-gear"></i>
+            <span>Настройки сервера</span>
+        </div>
+    </div>
+
+    <div class="channels-divider"></div>
+
+    <div class="channel-category">
+        <div class="category-header">
+            <span>Текстовые каналы</span>
+            <i class="bi bi-plus" @onclick="OnCreateChannelClick"></i>
+        </div>
+        <div class="channel-list">
+            @foreach (var channel in textChannels)
+            {
+                <div class="channel-item @(activeChannel == channel.Name ? "active" : "")"
+                     @onclick="@(() => SelectChannel(channel.Name, "text"))">
+                    <i class="bi bi-hash"></i>
+                    <span>@channel.Name</span>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="channel-category">
+        <div class="category-header">
+            <span>Голосовые каналы</span>
+            <i class="bi bi-plus" @onclick="OnCreateChannelClick"></i>
+        </div>
+        <div class="channel-list">
+            @foreach (var channel in voiceChannels)
+            {
+                <div class="channel-item voice-channel @(activeChannel == channel.Name ? "active" : "")"
+                     @onclick="@(() => SelectChannel(channel.Name, "voice"))">
+                    <i class="bi bi-volume-up"></i>
+                    <span>@channel.Name</span>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="add-channel-section">
+        <button class="add-channel-main-btn" @onclick="OnCreateChannelClick">
+            <i class="bi bi-plus-lg"></i>
+            <span>Создать канал</span>
+        </button>
+        <button class="add-folder-btn" @onclick="OnCreateFolderClick">
+            <i class="bi bi-folder-plus"></i>
+            <span>Создать папку</span>
+        </button>
+    </div>
+</div>
+
+@code {
+    [Parameter] public string ServerName { get; set; } = "Мой сервер";
+    [Parameter] public EventCallback OnInviteClick { get; set; }
+    [Parameter] public EventCallback OnMembersClick { get; set; }
+    [Parameter] public EventCallback OnRolesClick { get; set; }
+    [Parameter] public EventCallback OnSettingsClick { get; set; }
+    [Parameter] public EventCallback OnCreateChannelClick { get; set; }
+    [Parameter] public EventCallback OnCreateFolderClick { get; set; }
+    [Parameter] public EventCallback<string> OnChannelSelect { get; set; }
+
+    private string activeChannel = "общий";
+
+    private List<ChannelModel> textChannels = new()
+    {
+        new ChannelModel { Name = "общий", Type = "text" },
+        new ChannelModel { Name = "новости", Type = "text" },
+        new ChannelModel { Name = "мемы", Type = "text" },
+    };
+
+    private List<ChannelModel> voiceChannels = new()
+    {
+        new ChannelModel { Name = "Общий", Type = "voice" },
+        new ChannelModel { Name = "Музыка", Type = "voice" },
+    };
+
+    private async Task SelectChannel(string name, string type)
+    {
+        activeChannel = name;
+        await OnChannelSelect.InvokeAsync(name);
+    }
+
+    public class ChannelModel
+    {
+        public string Name { get; set; } = "";
+        public string Type { get; set; } = "text";
+    }
+}

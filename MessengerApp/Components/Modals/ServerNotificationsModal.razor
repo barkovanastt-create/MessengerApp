@@ -1,0 +1,72 @@
+﻿@if (IsVisible)
+{
+    <div class="modal-overlay" @onclick="Close">
+        <div class="modal-content notifications-modal" @onclick:stopPropagation="true">
+            <div class="modal-header">
+                <h4>Настройки уведомлений</h4>
+                <button class="close-btn" @onclick="Close">
+                    <i class="bi bi-x-lg"></i>
+                </button>
+            </div>
+
+            <div class="modal-body">
+                <div class="notification-section">
+                    <h5>Уведомления сервера</h5>
+                    <div class="notification-option">
+                        <div class="option-info">
+                            <i class="bi bi-bell"></i>
+                            <div>
+                                <div class="option-title">Все сообщения</div>
+                                <div class="option-desc">Уведомления для всех каналов</div>
+                            </div>
+                        </div>
+                        <div class="toggle-switch @(notifyAll ? "active" : "")" @onclick="() => notifyAll = !notifyAll">
+                            <div class="toggle-slider"></div>
+                        </div>
+                    </div>
+                    <div class="notification-option">
+                        <div class="option-info">
+                            <i class="bi bi-bell-slash"></i>
+                            <div>
+                                <div class="option-title">Только упоминания</div>
+                                <div class="option-desc">Только когда вас упоминают</div>
+                            </div>
+                        </div>
+                        <div class="toggle-switch @(!notifyAll ? "active" : "")" @onclick="() => notifyAll = !notifyAll">
+                            <div class="toggle-slider"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="notification-section">
+                    <h5>Звук уведомлений</h5>
+                    <div class="notification-option">
+                        <div class="option-info">
+                            <i class="bi bi-volume-up"></i>
+                            <div>
+                                <div class="option-title">Включить звук</div>
+                                <div class="option-desc">Воспроизводить звук при уведомлениях</div>
+                            </div>
+                        </div>
+                        <div class="toggle-switch active" @onclick="() => soundEnabled = !soundEnabled">
+                            <div class="toggle-slider"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsVisible { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private bool notifyAll = true;
+    private bool soundEnabled = true;
+
+    private async Task Close()
+    {
+        await OnClose.InvokeAsync();
+    }
+}

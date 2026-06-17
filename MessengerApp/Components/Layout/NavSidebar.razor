@@ -1,0 +1,83 @@
+﻿<div class="nav-sidebar">
+    <div class="nav-icon chat-icon @(currentView == "personal" ? "active" : "")" @onclick="@(() => SwitchView("personal"))">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#4a6cf7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+        </svg>
+    </div>
+
+    <div class="nav-divider"></div>
+
+    @foreach (var server in servers)
+    {
+        var srv = server;
+        <ServerIcon IconText="@srv.Abbreviation"
+                    IsActive="@(currentView == "server" && selectedServer == srv)"
+                    OnClick="@(() => SelectServer(srv))" />
+    }
+
+    <div class="nav-icon plus-icon" @onclick="OnPlusClick">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round">
+            <line x1="12" y1="5" x2="12" y2="19" />
+            <line x1="5" y1="12" x2="19" y2="12" />
+        </svg>
+    </div>
+
+    <div class="nav-icon search-icon" @onclick="OnSearchClick">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round">
+            <circle cx="11" cy="11" r="8" />
+            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+        </svg>
+    </div>
+
+    <div class="nav-spacer"></div>
+
+    <!-- ✅ ДИНАМИЧЕСКИЙ СТАТУС -->
+    <div class="nav-profile @(IsOnline ? "online" : "offline")" @onclick="ToggleProfile" @onclick:stopPropagation="true">
+        <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" fill="none" stroke="#fff">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+            <circle cx="12" cy="7" r="4" />
+        </svg>
+        <div class="status-dot @(IsOnline ? "online" : "offline")"></div>
+    </div>
+
+    @if (showProfileDropdown)
+    {
+        <ProfileDropdown IsVisible="showProfileDropdown"
+                         OnSettingsClick="OpenSettings"
+                         OnLogoutClick="OnLogoutClick"
+                         OnClose="CloseProfileDropdown" />
+    }
+</div>
+
+@code {
+    // ✅ ПАРАМЕТР ДЛЯ ПЕРЕДАЧИ СТАТУСА ИЗ РОДИТЕЛЯ
+    [Parameter] public bool IsOnline { get; set; } = false;
+
+    private bool showProfileDropdown = false;
+    private string currentView = "personal";
+    private ServerModel? selectedServer;
+
+    private List<ServerModel> servers = new()
+    {
+        new ServerModel { Name = "Новый сервер", Abbreviation = "НС" }
+    };
+
+    [Parameter] public EventCallback OnPlusClick { get; set; }
+    [Parameter] public EventCallback<string> OnServerSelect { get; set; }
+    [Parameter] public EventCallback OnProfileClick { get; set; }
+    [Parameter] public EventCallback OnSearchClick { get; set; }
+    [Parameter] public EventCallback OnLogoutClick { get; set; }
+
+    private void ToggleProfile() => showProfileDropdown = !showProfileDropdown;
+    private void CloseProfileDropdown() => showProfileDropdown = false;
+    private async Task OpenSettings() { showProfileDropdown = false; await OnProfileClick.InvokeAsync(); }
+    private void SwitchView(string view) { currentView = view; selectedServer = null; }
+    private async Task SelectServer(ServerModel server) { currentView = "server"; selectedServer = server; await OnServerSelect.InvokeAsync(server.Name); }
+    public void AddServer(ServerModel server) => servers.Add(server);
+
+    public class ServerModel
+    {
+        public string Name { get; set; } = "";
+        public string Abbreviation { get; set; } = "";
+    }
+}

@@ -1,0 +1,15 @@
+﻿@* Универсальная иконка навигации *@
+<div class="nav-icon @CssClass" @onclick="OnClick">
+    @ChildContent
+</div>
+
+@code {
+    [Parameter]
+    public string CssClass { get; set; } = "";
+
+    [Parameter]
+    public EventCallback<Microsoft.AspNetCore.Components.Web.MouseEventArgs> OnClick { get; set; }
+
+    [Parameter]
+    public RenderFragment ChildContent { get; set; }
+}

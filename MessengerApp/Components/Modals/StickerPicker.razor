@@ -1,0 +1,85 @@
+﻿@if (IsVisible)
+{
+    <div class="sticker-picker" @onclick:stopPropagation="true">
+        <div class="sticker-picker-header">
+            <h5>Стикеры</h5>
+            <button class="close-btn-small" @onclick="Close">
+                <i class="bi bi-x-lg"></i>
+            </button>
+        </div>
+        <div class="sticker-search">
+            <i class="bi bi-search"></i>
+            <input type="text" placeholder="Поиск стикеров" @bind="searchQuery" @bind:event="oninput" />
+        </div>
+        <div class="sticker-categories">
+            @foreach (var category in stickerCategories)
+            {
+                <div class="sticker-category @(activeCategory == category ? "active" : "")" @onclick="() => activeCategory = category">
+                    @category
+                </div>
+            }
+        </div>
+        <div class="sticker-grid">
+            @foreach (var sticker in filteredStickers)
+            {
+                <div class="sticker-item" @onclick="() => SelectSticker(sticker)">
+                    <div class="sticker-emoji">@sticker.Emoji</div>
+                    <div class="sticker-name">@sticker.Name</div>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsVisible { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<string> OnSelect { get; set; }
+
+    private string searchQuery = "";
+    private string activeCategory = "Популярные";
+
+    private List<string> stickerCategories = new()
+    {
+        "Популярные", "Смайлы", "Животные", "Еда", "Спорт", "Праздники"
+    };
+
+    private List<StickerModel> allStickers = new()
+    {
+        new StickerModel { Emoji = "😀", Name = "Радость", Category = "Смайлы" },
+        new StickerModel { Emoji = "😂", Name = "Смех", Category = "Смайлы" },
+        new StickerModel { Emoji = "", Name = "Любовь", Category = "Смайлы" },
+        new StickerModel { Emoji = "😎", Name = "Круто", Category = "Смайлы" },
+        new StickerModel { Emoji = "", Name = "Собака", Category = "Животные" },
+        new StickerModel { Emoji = "🐱", Name = "Кот", Category = "Животные" },
+        new StickerModel { Emoji = "🍕", Name = "Пицца", Category = "Еда" },
+        new StickerModel { Emoji = "⚽", Name = "Футбол", Category = "Спорт" },
+        new StickerModel { Emoji = "🎉", Name = "Праздник", Category = "Праздники" },
+        new StickerModel { Emoji = "", Name = "Огонь", Category = "Популярные" },
+        new StickerModel { Emoji = "❤️", Name = "Сердце", Category = "Популярные" },
+        new StickerModel { Emoji = "👍", Name = "Лайк", Category = "Популярные" },
+    };
+
+    private List<StickerModel> filteredStickers => allStickers
+        .Where(s => s.Category == activeCategory &&
+                   s.Name.Contains(searchQuery, StringComparison.OrdinalIgnoreCase))
+        .ToList();
+
+    private async Task SelectSticker(StickerModel sticker)
+    {
+        await OnSelect.InvokeAsync(sticker.Emoji);
+        await Close();
+    }
+
+    private async Task Close()
+    {
+        await OnClose.InvokeAsync();
+    }
+
+    public class StickerModel
+    {
+        public string Emoji { get; set; } = "";
+        public string Name { get; set; } = "";
+        public string Category { get; set; } = "";
+    }
+}

@@ -1,0 +1,115 @@
+﻿@if (IsVisible)
+{
+    <div class="modal-overlay" @onclick="Close">
+        <div class="modal-content search-modal" @onclick:stopPropagation="true">
+            <div class="search-input-container">
+                <i class="bi bi-search"></i>
+                <input type="text"
+                       placeholder="Поиск по сообщениям"
+                       @bind="searchQuery"
+                       @bind:event="oninput"
+                       @onkeydown="HandleSearch"
+                       autofocus />
+                <button class="close-btn" @onclick="Close">
+                    <i class="bi bi-x-lg"></i>
+                </button>
+            </div>
+
+            @if (searchResults.Any())
+            {
+                <div class="search-results">
+                    <div class="results-header">Найдено: @searchResults.Count</div>
+                    @foreach (var result in searchResults)
+                    {
+                        <div class="search-result-item">
+                            <div class="result-avatar">
+                                <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" fill="none" stroke="#ccc">
+                                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                                    <circle cx="12" cy="7" r="4" />
+                                </svg>
+                            </div>
+                            <div class="result-content">
+                                <div class="result-header">
+                                    <span class="result-author">@result.Author</span>
+                                    <span class="result-time">@result.Time</span>
+                                </div>
+                                <div class="result-text">@result.Text</div>
+                                <div class="result-channel"># @result.Channel</div>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+            else if (!string.IsNullOrWhiteSpace(searchQuery))
+            {
+                <div class="search-empty">
+                    <i class="bi bi-search"></i>
+                    <p>Ничего не найдено</p>
+                </div>
+            }
+            else
+            {
+                <div class="search-hints">
+                    <h5>Советы по поиску</h5>
+                    <ul>
+                        <li>Введите текст для поиска по сообщениям</li>
+                        <li>Используйте <code>from: username</code> для поиска от пользователя</li>
+                        <li>Используйте <code>in: #канал</code> для поиска в канале</li>
+                        <li>Используйте <code>has: link</code> для поиска ссылок</li>
+                    </ul>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsVisible { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private string searchQuery = "";
+    private List<SearchResultModel> searchResults = new();
+
+    private readonly List<SearchResultModel> allMessages = new()
+    {
+        new SearchResultModel { Author = "Анастасия Баркова", Time = "Сегодня в 14:30", Text = "Привет всем! Добро пожаловать в общий чат сервера.", Channel = "общий" },
+        new SearchResultModel { Author = "Иван Петров", Time = "Сегодня в 14:32", Text = "Привет! Рад быть здесь.", Channel = "общий" },
+        new SearchResultModel { Author = "Мария Сидорова", Time = "Сегодня в 14:35", Text = "Всем привет! Как дела?", Channel = "общий" },
+    };
+
+    private void HandleSearch(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            PerformSearch();
+        }
+    }
+
+    private void PerformSearch()
+    {
+        if (string.IsNullOrWhiteSpace(searchQuery))
+        {
+            searchResults = new();
+            return;
+        }
+
+        var query = searchQuery.ToLower();
+        searchResults = allMessages
+            .Where(m => m.Text.ToLower().Contains(query) ||
+                       m.Author.ToLower().Contains(query))
+            .ToList();
+    }
+
+    private async Task Close()
+    {
+        await OnClose.InvokeAsync();
+    }
+
+    public class SearchResultModel
+    {
+        public string Author { get; set; } = "";
+        public string Time { get; set; } = "";
+        public string Text { get; set; } = "";
+        public string Channel { get; set; } = "";
+    }
+}

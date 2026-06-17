@@ -1,0 +1,178 @@
+﻿<div class="contacts-area">
+    <div class="contacts-header">
+        <h5>Контакты</h5>
+        <button class="add-contact-header-btn" @onclick="OnAddContactClick">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18">
+                <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                <circle cx="8.5" cy="7" r="4" />
+                <line x1="20" y1="8" x2="20" y2="14" />
+                <line x1="23" y1="11" x2="17" y2="11" />
+            </svg>
+            <span>Добавить</span>
+        </button>
+    </div>
+
+    <div class="contacts-tabs">
+        <div class="tab-item @(activeTab == "all" ? "active" : "")" @onclick="SetTabAll">Все</div>
+        <div class="tab-item @(activeTab == "online" ? "active" : "")" @onclick="SetTabOnline">В сети</div>
+        <div class="tab-item @(activeTab == "pending" ? "active" : "")" @onclick="SetTabPending">Ожидающие</div>
+    </div>
+
+    <div class="contacts-content">
+        @if (activeTab == "pending" && PendingContacts != null && PendingContacts.Any())
+        {
+            <div class="contacts-list-wrapper">
+                @foreach (var contact in PendingContacts)
+                {
+                    <div class="contact-item pending">
+                        <div class="contact-avatar">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="#ccc" stroke-width="2">
+                                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                                <circle cx="12" cy="7" r="4" />
+                            </svg>
+                        </div>
+                        <div class="contact-info">
+                            <div class="contact-name">@contact.DisplayName</div>
+                            <div class="contact-status">
+                                @@@contact.Username
+                                <span style="color: var(--color-text-muted); font-size: 11px;">
+                                    (@(contact.IsIncoming ? "входящая" : contact.IsOutgoing ? "исходящая" : "неизвестно"))
+                                </span>
+                            </div>
+                        </div>
+                        <div class="contact-actions">
+                            @if (contact.IsIncoming)
+                            {
+                                <button class="contact-action-btn accept" @onclick="@(() => OnAcceptContact.InvokeAsync(contact.Id))" title="Принять">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><polyline points="20 6 9 17 4 12" /></svg>
+                                </button>
+                                <button class="contact-action-btn decline" @onclick="@(() => OnDeclineContact.InvokeAsync(contact.Id))" title="Отклонить">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></svg>
+                                </button>
+                            }
+                            else if (contact.IsOutgoing)
+                            {
+                                <div class="pending-badge">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="14" height="14"><circle cx="12" cy="12" r="10" /><polyline points="12 6 12 12 16 14" /></svg>
+                                    <span>В ожидании</span>
+                                </div>
+                                <button class="contact-action-btn cancel" @onclick="@(() => OnCancelPending.InvokeAsync(contact.Id))" title="Отменить заявку">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" /><path d="M3 3v5h5" /></svg>
+                                </button>
+                            }
+                        </div>
+                    </div>
+                }
+            </div>
+        }
+        else if (Contacts != null && Contacts.Any())
+        {
+            <!-- ✅ ФИЛЬТРАЦИЯ ДЛЯ ВКЛАДКИ "В СЕТИ" -->
+            var displayContacts = activeTab == "online"
+                ? Contacts.Where(c => c.IsOnline).ToList()
+                : Contacts;
+
+            @if (displayContacts.Any())
+            {
+                <div class="contacts-list-wrapper">
+                    @foreach (var contact in displayContacts)
+                    {
+                        <div class="contact-item" @onclick="@(() => OnContactClick.InvokeAsync(contact.UserId))">
+                            <!-- ✅ ДИНАМИЧЕСКИЙ КЛАСС ONLINE/OFFLINE -->
+                            <div class="contact-avatar @(contact.IsOnline ? "online" : "offline")">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="#ccc" stroke-width="2">
+                                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                                    <circle cx="12" cy="7" r="4" />
+                                </svg>
+                                <!-- ✅ ДИНАМИЧЕСКАЯ ТОЧКА СТАТУСА -->
+                                <div class="status-dot @(contact.IsOnline ? "online" : "offline")"></div>
+                            </div>
+                            <div class="contact-info">
+                                <div class="contact-name">@contact.DisplayName</div>
+                                <div class="contact-status">
+                                    @contact.Username
+                                    @if (!contact.IsOnline)
+                                    {
+                                        <span class="offline-text"> (не в сети)</span>
+                                    }
+                                </div>
+                            </div>
+                            <div class="contact-actions" @onclick:stopPropagation>
+                                <button class="contact-action-btn" @onclick="@(() => OnDeleteContact.InvokeAsync(contact.Id))" title="Удалить">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><path d="M3 6h18" /><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></svg>
+                                </button>
+                            </div>
+                        </div>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="contacts-empty">
+                    <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                        <circle cx="9" cy="7" r="4" />
+                        <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                        <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                    </svg>
+                    <h6>Нет пользователей в сети</h6>
+                    <p>Пока никто из ваших контактов не онлайн</p>
+                </div>
+            }
+        }
+        else
+        {
+            <div class="contacts-empty">
+                <svg class="empty-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                    <circle cx="9" cy="7" r="4" />
+                    <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                </svg>
+                <h6>Нет контактов</h6>
+                <p>Добавьте друзей по username или email</p>
+            </div>
+        }
+    </div>
+
+    <div class="add-contact-wrapper">
+        <div class="add-contact-search">
+            <div class="search-input-wrapper">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="18" height="18"><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
+                <input type="text"
+                       placeholder="Добавить по username или email"
+                       @bind="searchQuery"
+                       @bind:event="oninput"
+                       @onkeydown="HandleAddContactKey" />
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Parameter] public List<ContactDto>? Contacts { get; set; }
+    [Parameter] public List<ContactDto>? PendingContacts { get; set; }
+    [Parameter] public EventCallback<string> OnAddContact { get; set; }
+    [Parameter] public EventCallback<int> OnAcceptContact { get; set; }
+    [Parameter] public EventCallback<int> OnDeclineContact { get; set; }
+    [Parameter] public EventCallback<int> OnDeleteContact { get; set; }
+    [Parameter] public EventCallback<string> OnContactClick { get; set; }
+    [Parameter] public EventCallback OnAddContactClick { get; set; }
+    [Parameter] public EventCallback<int> OnCancelPending { get; set; }
+
+    private string activeTab = "all";
+    private string searchQuery = "";
+
+    private void SetTabAll() => activeTab = "all";
+    private void SetTabOnline() => activeTab = "online";
+    private void SetTabPending() => activeTab = "pending";
+
+    private async Task HandleAddContactKey(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && !string.IsNullOrWhiteSpace(searchQuery))
+        {
+            await OnAddContact.InvokeAsync(searchQuery);
+            searchQuery = "";
+        }
+    }
+}

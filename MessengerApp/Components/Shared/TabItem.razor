@@ -1,0 +1,10 @@
+﻿@* Вкладка *@
+<div class="tab-item @(IsActive ? "active" : "")" @onclick="OnClick">
+    @Label
+</div>
+
+@code {
+    [Parameter] public string Label { get; set; } = "";
+    [Parameter] public bool IsActive { get; set; } = false;
+    [Parameter] public EventCallback<Microsoft.AspNetCore.Components.Web.MouseEventArgs> OnClick { get; set; }
+}

@@ -1,0 +1,11 @@
+﻿@* Кнопка закладки *@
+<div class="bookmark-btn" @onclick="OnClick">
+    <i class="@IconClass"></i>
+    @Label
+</div>
+
+@code {
+    [Parameter] public string IconClass { get; set; } = "";
+    [Parameter] public string Label { get; set; } = "";
+    [Parameter] public EventCallback<Microsoft.AspNetCore.Components.Web.MouseEventArgs> OnClick { get; set; }
+}

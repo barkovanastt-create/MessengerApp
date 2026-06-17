@@ -1,0 +1,126 @@
+﻿@if (IsVisible)
+{
+    <div class="modal-overlay" @onclick="Close">
+        <div class="modal-content server-search-modal" @onclick:stopPropagation="true">
+            <button class="close-btn" @onclick="Close">
+                <i class="bi bi-x-lg"></i>
+            </button>
+            <div class="modal-header">
+                <h4>Поиск серверов</h4>
+            </div>
+            <div class="modal-body">
+                <div class="search-input-large">
+                    <i class="bi bi-search"></i>
+                    <input type="text"
+                           placeholder="Найти сервер по названию или теме"
+                           @bind="searchQuery"
+                           @bind:event="oninput" />
+                </div>
+
+                <div class="search-categories">
+                    <div class="search-category @(activeCategory == "all" ? "active" : "")" @onclick="SetCategoryAll">Все</div>
+                    <div class="search-category @(activeCategory == "gaming" ? "active" : "")" @onclick="SetCategoryGaming">Игры</div>
+                    <div class="search-category @(activeCategory == "music" ? "active" : "")" @onclick="SetCategoryMusic">Музыка</div>
+                    <div class="search-category @(activeCategory == "education" ? "active" : "")" @onclick="SetCategoryEducation">Образование</div>
+                    <div class="search-category @(activeCategory == "tech" ? "active" : "")" @onclick="SetCategoryTech">Технологии</div>
+                </div>
+
+                @if (searchResults.Any())
+                {
+                    <div class="server-results">
+                        @foreach (var server in searchResults)
+                        {
+                            <div class="server-result-item">
+                                <div class="server-icon">
+                                    <span>@server.Abbreviation</span>
+                                </div>
+                                <div class="server-info">
+                                    <div class="server-name">@server.Name</div>
+                                    <div class="server-members">@server.MembersCount участников</div>
+                                    <div class="server-description">@server.Description</div>
+                                </div>
+                                <button class="join-server-btn" @onclick="() => JoinServer(server)">
+                                    Присоединиться
+                                </button>
+                            </div>
+                        }
+                    </div>
+                }
+                else if (!string.IsNullOrWhiteSpace(searchQuery))
+                {
+                    <div class="search-empty">
+                        <i class="bi bi-search"></i>
+                        <p>Серверы не найдены</p>
+                    </div>
+                }
+                else
+                {
+                    <div class="featured-servers">
+                        <h5>Популярные серверы</h5>
+                        @foreach (var server in featuredServers)
+                        {
+                            <div class="server-result-item">
+                                <div class="server-icon">
+                                    <span>@server.Abbreviation</span>
+                                </div>
+                                <div class="server-info">
+                                    <div class="server-name">@server.Name</div>
+                                    <div class="server-members">@server.MembersCount участников</div>
+                                    <div class="server-description">@server.Description</div>
+                                </div>
+                                <button class="join-server-btn" @onclick="() => JoinServer(server)">
+                                    Присоединиться
+                                </button>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsVisible { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<string> OnJoinServer { get; set; }
+
+    private string searchQuery = "";
+    private string activeCategory = "all";
+
+    private List<ServerSearchResult> searchResults = new();
+
+    private List<ServerSearchResult> featuredServers = new()
+    {
+        new ServerSearchResult { Name = "Игровой мир", Abbreviation = "ИМ", MembersCount = 15420, Description = "Крупнейшее игровое сообщество", Category = "gaming" },
+        new ServerSearchResult { Name = "Музыкальная волна", Abbreviation = "МВ", MembersCount = 8930, Description = "Обсуждение музыки и концертов", Category = "music" },
+        new ServerSearchResult { Name = "Программисты", Abbreviation = "ПР", MembersCount = 23100, Description = "Сообщество разработчиков", Category = "tech" },
+        new ServerSearchResult { Name = "Учёба онлайн", Abbreviation = "УО", MembersCount = 12500, Description = "Образовательный контент", Category = "education" },
+    };
+
+    private void SetCategoryAll() => activeCategory = "all";
+    private void SetCategoryGaming() => activeCategory = "gaming";
+    private void SetCategoryMusic() => activeCategory = "music";
+    private void SetCategoryEducation() => activeCategory = "education";
+    private void SetCategoryTech() => activeCategory = "tech";
+
+    private async Task JoinServer(ServerSearchResult server)
+    {
+        await OnJoinServer.InvokeAsync(server.Name);
+        await Close();
+    }
+
+    private async Task Close()
+    {
+        await OnClose.InvokeAsync();
+    }
+
+    public class ServerSearchResult
+    {
+        public string Name { get; set; } = "";
+        public string Abbreviation { get; set; } = "";
+        public int MembersCount { get; set; }
+        public string Description { get; set; } = "";
+        public string Category { get; set; } = "";
+    }
+}

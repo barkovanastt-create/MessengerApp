@@ -1,0 +1,140 @@
+﻿<div class="welcome-screen">
+    <div class="welcome-content">
+        <div class="theme-section">
+            <h5>Тема оформления</h5>
+            <div class="theme-buttons">
+                <button class="theme-btn @(currentTheme == "auto" ? "active" : "")" @onclick="SetAuto">
+                    <i class="bi bi-circle-half"></i>
+                    <span>Авто</span>
+                </button>
+                <button class="theme-btn @(currentTheme == "dark" ? "active" : "")" @onclick="SetDark">
+                    <i class="bi bi-moon"></i>
+                    <span>Тёмный</span>
+                </button>
+                <button class="theme-btn @(currentTheme == "light" ? "active" : "")" @onclick="SetLight">
+                    <i class="bi bi-sun"></i>
+                    <span>Светлый</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="chat-theme-section">
+            <h5>Оформление чата</h5>
+            <div class="chat-theme-previews">
+                <div class="theme-preview @(chatStyle == "compact" ? "active" : "")" @onclick="SetChatCompact">
+                    <div class="preview-message">
+                        <div class="preview-avatar"></div>
+                        <div class="preview-lines">
+                            <div class="line"></div>
+                            <div class="line short"></div>
+                        </div>
+                    </div>
+                    <div class="preview-message">
+                        <div class="preview-avatar"></div>
+                        <div class="preview-lines">
+                            <div class="line"></div>
+                            <div class="line short"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="theme-preview @(chatStyle == "comfortable" ? "active" : "")" @onclick="SetChatComfortable">
+                    <div class="preview-message">
+                        <div class="preview-avatar"></div>
+                        <div class="preview-lines">
+                            <div class="line"></div>
+                            <div class="line short"></div>
+                        </div>
+                    </div>
+                    <div class="preview-message">
+                        <div class="preview-avatar"></div>
+                        <div class="preview-lines">
+                            <div class="line"></div>
+                            <div class="line short"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="welcome-footer">
+            <p>Это и другие настройки всегда можно изменить в меню <span class="settings-link">Настройки</span></p>
+        </div>
+    </div>
+</div>
+
+@code {
+    [Inject] private IJSRuntime JSRuntime { get; set; } = default!;
+
+    private string currentTheme = "dark";
+    private string chatStyle = "comfortable";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var savedTheme = await JSRuntime.InvokeAsync<string>("localStorage.getItem", "theme");
+        var savedChat = await JSRuntime.InvokeAsync<string>("localStorage.getItem", "chatStyle");
+        
+        currentTheme = savedTheme ?? "dark";
+        chatStyle = savedChat ?? "comfortable";
+        
+        await ApplyTheme();
+    }
+
+    private async Task SetAuto()
+    {
+        currentTheme = "auto";
+        await JSRuntime.InvokeVoidAsync("localStorage.setItem", "theme", "auto");
+        await ApplySystemTheme();
+    }
+
+    private async Task SetDark()
+    {
+        currentTheme = "dark";
+        await JSRuntime.InvokeVoidAsync("localStorage.setItem", "theme", "dark");
+        await ApplyTheme();
+    }
+
+    private async Task SetLight()
+    {
+        currentTheme = "light";
+        await JSRuntime.InvokeVoidAsync("localStorage.setItem", "theme", "light");
+        await ApplyTheme();
+    }
+
+    private async Task SetChatCompact()
+    {
+        chatStyle = "compact";
+        await JSRuntime.InvokeVoidAsync("localStorage.setItem", "chatStyle", "compact");
+    }
+
+    private async Task SetChatComfortable()
+    {
+        chatStyle = "comfortable";
+        await JSRuntime.InvokeVoidAsync("localStorage.setItem", "chatStyle", "comfortable");
+    }
+
+    private async Task ApplyTheme()
+    {
+        if (currentTheme == "light")
+        {
+            await JSRuntime.InvokeVoidAsync("document.body.classList.add", "light-theme");
+        }
+        else
+        {
+            await JSRuntime.InvokeVoidAsync("document.body.classList.remove", "light-theme");
+        }
+    }
+
+    private async Task ApplySystemTheme()
+    {
+        var isDark = await JSRuntime.InvokeAsync<bool>("eval", "window.matchMedia('(prefers-color-scheme: dark)').matches");
+        
+        if (isDark)
+        {
+            await JSRuntime.InvokeVoidAsync("document.body.classList.remove", "light-theme");
+        }
+        else
+        {
+            await JSRuntime.InvokeVoidAsync("document.body.classList.add", "light-theme");
+        }
+    }
+}

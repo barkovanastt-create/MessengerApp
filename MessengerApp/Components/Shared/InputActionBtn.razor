@@ -1,0 +1,18 @@
+﻿@* Кнопка действия ввода *@
+<button class="input-action-btn @CssClass" @onclick="OnClick">
+    @if (!string.IsNullOrEmpty(IconClass))
+    {
+        <i class="@IconClass"></i>
+    }
+    else
+    {
+        @Label
+    }
+</button>
+
+@code {
+    [Parameter] public string IconClass { get; set; } = "";
+    [Parameter] public string Label { get; set; } = "";
+    [Parameter] public string CssClass { get; set; } = "";
+    [Parameter] public EventCallback<Microsoft.AspNetCore.Components.Web.MouseEventArgs> OnClick { get; set; }
+}

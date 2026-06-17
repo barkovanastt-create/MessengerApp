@@ -1,0 +1,82 @@
+﻿@if (IsVisible)
+{
+    <div class="modal-overlay" @onclick="Close">
+        <div class="modal-content profile-settings-modal" @onclick:stopPropagation="true">
+            <button class="close-btn" @onclick="Close">
+                <i class="bi bi-x-lg"></i>
+            </button>
+            <div class="modal-header">
+                <h4>Настройки профиля</h4>
+            </div>
+            <div class="modal-body">
+                <div class="profile-avatar-section">
+                    <div class="profile-avatar-large">
+                        <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" fill="none" stroke="#ccc">
+                            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                            <circle cx="12" cy="7" r="4" />
+                        </svg>
+                        <button class="change-avatar-btn">
+                            <i class="bi bi-camera"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="editor-field">
+                    <label>Имя</label>
+                    <input type="text" @bind="profileName" @bind:event="oninput" />
+                </div>
+
+                <div class="editor-field">
+                    <label>Username</label>
+                    <input type="text" @bind="username" @bind:event="oninput" />
+                </div>
+
+                <div class="editor-field">
+                    <label>О себе</label>
+                    <textarea @bind="bio" @bind:event="oninput" rows="3" placeholder="Расскажите о себе..."></textarea>
+                </div>
+
+                <div class="editor-field">
+                    <label>Статус</label>
+                    <select @bind="status">
+                        <option value="online">В сети</option>
+                        <option value="idle">Неактивен</option>
+                        <option value="dnd">Не беспокоить</option>
+                        <option value="invisible">Невидимый</option>
+                    </select>
+                </div>
+
+                <div class="editor-field">
+                    <label>Текст статуса</label>
+                    <input type="text" @bind="statusText" @bind:event="oninput" placeholder="Чем занимаетесь?" />
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn-cancel" @onclick="Close">Отмена</button>
+                <button class="btn-continue" @onclick="SaveProfile">Сохранить</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsVisible { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private string profileName = "Анастасия Баркова";
+    private string username = "anastasia";
+    private string bio = "";
+    private string status = "online";
+    private string statusText = "";
+
+    private async Task SaveProfile()
+    {
+        Console.WriteLine($"Сохранён профиль: {profileName}, {username}");
+        await Close();
+    }
+
+    private async Task Close()
+    {
+        await OnClose.InvokeAsync();
+    }
+}

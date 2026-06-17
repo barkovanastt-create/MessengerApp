@@ -1,0 +1,156 @@
+﻿<div class="text-channel-area">
+    <div class="text-channel-header">
+        <div class="channel-info">
+            <i class="bi bi-hash"></i>
+            <div>
+                <h5>@ChannelName</h5>
+                <span>Текстовый канал</span>
+            </div>
+        </div>
+        <div class="channel-actions">
+            <button class="channel-action-btn" @onclick="OpenNotifications" title="Настройки уведомлений">
+                <i class="bi bi-bell"></i>
+            </button>
+            <button class="channel-action-btn" @onclick="OpenMembers" title="Участники сервера">
+                <i class="bi bi-people"></i>
+            </button>
+            <button class="channel-action-btn" @onclick="OpenSearch" title="Поиск">
+                <i class="bi bi-search"></i>
+            </button>
+        </div>
+    </div>
+
+    <div class="messages-divider">
+        <div class="divider-line"></div>
+    </div>
+
+    <div class="text-messages-area">
+        @foreach (var message in messages)
+        {
+            <div class="message-group">
+                <div class="message-avatar">
+                    <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" fill="none" stroke="#ccc">
+                        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                        <circle cx="12" cy="7" r="4" />
+                    </svg>
+                </div>
+                <div class="message-content">
+                    <div class="message-header">
+                        <span class="message-author">@message.Author</span>
+                        <span class="message-time">@message.Time</span>
+                    </div>
+                    <div class="message-text">@message.Text</div>
+                    @if (!string.IsNullOrEmpty(message.ReplyTo))
+                    {
+                        <div class="message-reply">
+                            <div class="reply-line"></div>
+                            <span>@message.ReplyTo</span>
+                        </div>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+
+    <div class="text-input-area">
+        <div class="text-input-wrapper">
+            <button class="attach-btn">
+                <i class="bi bi-plus-circle"></i>
+            </button>
+            <input type="text"
+                   placeholder="Написать сообщение в # @ChannelName"
+                   @bind="messageText"
+                   @bind:event="oninput"
+                   @onkeydown="HandleKeyDown" />
+            <div class="input-right-actions">
+                <button class="input-icon-btn">
+                    <i class="bi bi-gift"></i>
+                </button>
+                <button class="input-icon-btn">
+                    <i class="bi bi-sticky"></i>
+                </button>
+                <button class="input-icon-btn">
+                    <i class="bi bi-emoji-smile"></i>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <ServerNotificationsModal IsVisible="showNotifications" OnClose="CloseNotifications" />
+    <ServerMembersModal IsVisible="showMembers" OnClose="CloseMembers" />
+    <ChannelSearchModal IsVisible="showSearch" OnClose="CloseSearch" />
+</div>
+
+@code {
+    [Parameter] public string ChannelName { get; set; } = "Общий";
+    [Parameter] public EventCallback<string> OnMessageSend { get; set; }
+
+    private string messageText = "";
+    private bool showNotifications = false;
+    private bool showMembers = false;
+    private bool showSearch = false;
+
+    private List<MessageModel> messages = new()
+    {
+        new MessageModel
+        {
+            Author = "Анастасия Баркова",
+            Time = "Сегодня в 14:30",
+            Text = "Привет всем! Добро пожаловать в общий чат сервера.",
+            ReplyTo = ""
+        },
+        new MessageModel
+        {
+            Author = "Иван Петров",
+            Time = "Сегодня в 14:32",
+            Text = "Привет! Рад быть здесь.",
+            ReplyTo = "Анастасия Баркова"
+        },
+        new MessageModel
+        {
+            Author = "Мария Сидорова",
+            Time = "Сегодня в 14:35",
+            Text = "Всем привет! Как дела?",
+            ReplyTo = ""
+        },
+    };
+
+    private async Task SendMessage()
+    {
+        if (!string.IsNullOrWhiteSpace(messageText))
+        {
+            messages.Add(new MessageModel
+            {
+                Author = "Вы",
+                Time = "Сегодня в " + DateTime.Now.ToString("HH:mm"),
+                Text = messageText,
+                ReplyTo = ""
+            });
+            await OnMessageSend.InvokeAsync(messageText);
+            messageText = "";
+        }
+    }
+
+    private async Task HandleKeyDown(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            await SendMessage();
+        }
+    }
+
+    private void OpenNotifications() => showNotifications = true;
+    private void CloseNotifications() => showNotifications = false;
+    private void OpenMembers() => showMembers = true;
+    private void CloseMembers() => showMembers = false;
+    private void OpenSearch() => showSearch = true;
+    private void CloseSearch() => showSearch = false;
+
+    public class MessageModel
+    {
+        public string Author { get; set; } = "";
+        public string Time { get; set; } = "";
+        public string Text { get; set; } = "";
+        public string ReplyTo { get; set; } = "";
+    }
+}

@@ -1,0 +1,87 @@
+﻿<div class="top-bar">
+    <div class="search-box">
+        <i class="bi bi-search"></i>
+        <input type="text"
+               placeholder="Поиск..."
+               @bind="searchQuery"
+               @bind:event="oninput"
+               @onkeydown="HandleSearch"
+               @onfocus="ShowSuggestions"
+               @onblur="HideSuggestions" />
+        @if (showSearchSuggestions)
+        {
+            <div class="search-suggestions">
+                <div class="suggestions-header">Команды поиска</div>
+                <div class="suggestion-item" @onmousedown="InsertUsers">
+                    <code>users:</code>
+                    <span>Поиск по пользователям</span>
+                </div>
+                <div class="suggestion-item" @onmousedown="InsertChannel">
+                    <code>channel:</code>
+                    <span>Поиск по каналам</span>
+                </div>
+                <div class="suggestion-item" @onmousedown="InsertServer">
+                    <code>server:</code>
+                    <span>Поиск по серверам</span>
+                </div>
+                <div class="suggestion-item" @onmousedown="InsertMessages">
+                    <code>messages:</code>
+                    <span>Поиск по сообщениям</span>
+                </div>
+                <div class="suggestion-item" @onmousedown="InsertFiles">
+                    <code>files:</code>
+                    <span>Поиск по файлам</span>
+                </div>
+            </div>
+        }
+    </div>
+    <div class="notification-btn @(HasNotifications ? "has-notification" : "")" @onclick="OnNotificationClick">
+        <i class="bi bi-bell"></i>
+    </div>
+    <button class="server-search-btn" @onclick="OpenServerSearch" title="Поиск серверов">
+        <i class="bi bi-compass"></i>
+    </button>
+</div>
+
+@code {
+    [Parameter] public string SearchQuery { get; set; } = "";
+    [Parameter] public EventCallback<string> SearchQueryChanged { get; set; }
+    [Parameter] public bool HasNotifications { get; set; } = false;
+    [Parameter] public EventCallback OnNotificationClick { get; set; }
+    [Parameter] public EventCallback OnServerSearchClick { get; set; }
+
+    private string searchQuery = "";
+    private bool showSearchSuggestions = false;
+    private void ShowSuggestions() => showSearchSuggestions = true;
+    private void HideSuggestions() => showSearchSuggestions = false;
+
+    private void HandleSearch(Microsoft.AspNetCore.Components.Web.KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            showSearchSuggestions = false;
+            Console.WriteLine($"Поиск: {searchQuery}");
+        }
+        else if (e.Key == "Escape")
+        {
+            showSearchSuggestions = false;
+        }
+    }
+
+    private void InsertUsers() => InsertCommand("users:");
+    private void InsertChannel() => InsertCommand("channel:");
+    private void InsertServer() => InsertCommand("server:");
+    private void InsertMessages() => InsertCommand("messages:");
+    private void InsertFiles() => InsertCommand("files:");
+
+    private void InsertCommand(string command)
+    {
+        searchQuery = command;
+        showSearchSuggestions = false;
+    }
+
+    private void OpenServerSearch()
+    {
+        OnServerSearchClick.InvokeAsync();
+    }
+}

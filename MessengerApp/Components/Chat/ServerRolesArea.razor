@@ -1,0 +1,211 @@
+﻿<div class="server-roles-area">
+    <div class="roles-header">
+        <div class="roles-header-info">
+            <h5>Роли</h5>
+            <span>Управление ролями сервера</span>
+        </div>
+        <button class="create-role-btn" @onclick="ShowCreateRole">
+            <i class="bi bi-plus-lg"></i>
+            Создать роль
+        </button>
+    </div>
+
+    <div class="roles-search">
+        <i class="bi bi-search"></i>
+        <input type="text" placeholder="Поиск ролей" @bind="searchQuery" @bind:event="oninput" />
+    </div>
+
+    <div class="roles-list">
+        @foreach (var role in filteredRoles)
+        {
+            <div class="role-item" @onclick="@(() => SelectRole(role))">
+                <div class="role-color" style="background: @role.Color"></div>
+                <div class="role-info">
+                    <div class="role-name">@role.Name</div>
+                    <div class="role-members-count">@role.MembersCount участников</div>
+                </div>
+                <div class="role-actions">
+                    <button class="role-action-btn" @onclick:stopPropagation="true" @onclick="@(() => EditRole(role))" title="Редактировать">
+                        <i class="bi bi-pencil"></i>
+                    </button>
+                    @if (!role.IsDefault)
+                    {
+                        <button class="role-action-btn delete" @onclick:stopPropagation="true" @onclick="@(() => DeleteRole(role))" title="Удалить">
+                            <i class="bi bi-trash"></i>
+                        </button>
+                    }
+                </div>
+            </div>
+        }
+    </div>
+
+    @if (selectedRole != null)
+    {
+        <div class="role-editor-overlay" @onclick="CloseEditor">
+            <div class="role-editor" @onclick:stopPropagation="true">
+                <button class="close-btn" @onclick="CloseEditor">
+                    <i class="bi bi-x-lg"></i>
+                </button>
+                <div class="editor-header">
+                    <div class="editor-color-preview" style="background: @selectedRole.Color"></div>
+                    <h4>Редактировать роль</h4>
+                </div>
+                <div class="editor-body">
+                    <div class="editor-field">
+                        <label>Название роли</label>
+                        <input type="text" @bind="selectedRole.Name" @bind:event="oninput" />
+                    </div>
+                    <div class="editor-field">
+                        <label>Цвет</label>
+                        <div class="color-picker">
+                            @foreach (var color in AvailableColors)
+                            {
+                                var c = color;
+                                <div class="color-swatch @(selectedRole.Color == c ? "active" : "")"
+                                     style="background: @c"
+                                     @onclick="@(() => selectedRole.Color = c)">
+                                </div>
+                            }
+                        </div>
+                    </div>
+                    <div class="editor-field">
+                        <label>Права</label>
+                        <div class="permissions-list">
+                            @foreach (var perm in AvailablePermissions)
+                            {
+                                var p = perm;
+                                <div class="permission-item">
+                                    <span>@p</span>
+                                    <div class="toggle-switch @(selectedRole.Permissions.Contains(p) ? "active" : "")"
+                                         @onclick="@(() => TogglePermission(p))">
+                                        <div class="toggle-slider"></div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </div>
+                </div>
+                <div class="editor-footer">
+                    <button class="btn-cancel" @onclick="CloseEditor">Отмена</button>
+                    <button class="btn-continue" @onclick="SaveRole">Сохранить</button>
+                </div>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    private string searchQuery = "";
+    private RoleModel? selectedRole;
+
+    private static readonly List<string> AvailableColors = new()
+    {
+        "#4a6cf7", "#e74c3c", "#2ecc71", "#f39c12", "#9b59b6",
+        "#1abc9c", "#e67e22", "#3498db", "#e91e63", "#00bcd4",
+        "#8bc34a", "#ff5722", "#607d8b", "#795548", "#ffffff"
+    };
+
+    private static readonly List<string> AvailablePermissions = new()
+    {
+        "Управлять сервером", "Управлять каналами", "Управлять ролями",
+        "Банить участников", "Кикать участников", "Управлять сообщениями",
+        "Закреплять сообщения", "Упоминать всех", "Подключаться к голосовым",
+        "Говорить в голосовых", "Стримить", "Включать видео"
+    };
+
+    private List<RoleModel> roles = new();
+
+    protected override void OnInitialized()
+    {
+        roles = new List<RoleModel>
+        {
+            new RoleModel { Name = "Владелец", Color = "#e74c3c", MembersCount = 1, IsDefault = false, Permissions = new List<string>(AvailablePermissions) },
+            new RoleModel { Name = "Администратор", Color = "#f39c12", MembersCount = 2, IsDefault = false, Permissions = new List<string> { "Управлять каналами", "Банить участников", "Кикать участников", "Управлять сообщениями" } },
+            new RoleModel { Name = "Модератор", Color = "#2ecc71", MembersCount = 3, IsDefault = false, Permissions = new List<string> { "Управлять сообщениями", "Кикать участников", "Закреплять сообщения" } },
+            new RoleModel { Name = "Участник", Color = "#4a6cf7", MembersCount = 15, IsDefault = true, Permissions = new List<string> { "Подключаться к голосовым", "Говорить в голосовых" } },
+            new RoleModel { Name = "Гость", Color = "#607d8b", MembersCount = 5, IsDefault = false, Permissions = new List<string>() },
+        };
+        base.OnInitialized();
+    }
+
+    private List<RoleModel> filteredRoles => roles
+        .Where(r => r.Name.Contains(searchQuery, StringComparison.OrdinalIgnoreCase))
+        .ToList();
+
+    private void SelectRole(RoleModel role)
+    {
+        selectedRole = new RoleModel
+        {
+            Name = role.Name,
+            Color = role.Color,
+            MembersCount = role.MembersCount,
+            IsDefault = role.IsDefault,
+            Permissions = new List<string>(role.Permissions)
+        };
+    }
+
+    private void EditRole(RoleModel role)
+    {
+        SelectRole(role);
+    }
+
+    private void DeleteRole(RoleModel role)
+    {
+        roles.Remove(role);
+    }
+
+    private void ShowCreateRole()
+    {
+        selectedRole = new RoleModel
+        {
+            Name = "Новая роль",
+            Color = "#4a6cf7",
+            MembersCount = 0,
+            IsDefault = false,
+            Permissions = new List<string>()
+        };
+    }
+
+    private void CloseEditor()
+    {
+        selectedRole = null;
+    }
+
+    private void SaveRole()
+    {
+        if (selectedRole != null)
+        {
+            var existing = roles.FirstOrDefault(r => r.Name == selectedRole.Name);
+            if (existing != null)
+            {
+                existing.Color = selectedRole.Color;
+                existing.Permissions = new List<string>(selectedRole.Permissions);
+            }
+            else
+            {
+                roles.Add(selectedRole);
+            }
+            selectedRole = null;
+        }
+    }
+
+    private void TogglePermission(string perm)
+    {
+        if (selectedRole != null)
+        {
+            if (selectedRole.Permissions.Contains(perm))
+                selectedRole.Permissions.Remove(perm);
+            else
+                selectedRole.Permissions.Add(perm);
+        }
+    }
+
+    public class RoleModel
+    {
+        public string Name { get; set; } = "";
+        public string Color { get; set; } = "#4a6cf7";
+        public int MembersCount { get; set; }
+        public bool IsDefault { get; set; }
+        public List<string> Permissions { get; set; } = new();
+    }
+}

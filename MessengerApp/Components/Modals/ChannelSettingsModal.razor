@@ -1,0 +1,170 @@
+﻿@if (IsVisible)
+{
+    <div class="modal-overlay" @onclick="Close">
+        <div class="modal-content settings-modal" @onclick:stopPropagation="true">
+            <button class="close-btn" @onclick="Close">
+                <i class="bi bi-x-lg"></i>
+            </button>
+            <div class="modal-header">
+                <h4>Настройки канала</h4>
+            </div>
+            <div class="modal-body">
+                <div class="settings-tabs">
+                    <div class="settings-tab @(activeSettingsTab == "general" ? "active" : "")" @onclick="SetTabGeneral">Основные</div>
+                    <div class="settings-tab @(activeSettingsTab == "permissions" ? "active" : "")" @onclick="SetTabPermissions">Доступы</div>
+                </div>
+
+                @if (activeSettingsTab == "general")
+                {
+                    <div class="editor-field">
+                        <label>Название канала</label>
+                        <input type="text" @bind="channelName" @bind:event="oninput" />
+                    </div>
+                    <div class="editor-field">
+                        <label>Описание</label>
+                        <textarea @bind="channelDescription" @bind:event="oninput" rows="3" placeholder="Описание канала..."></textarea>
+                    </div>
+                    <div class="editor-field">
+                        <label>Папка</label>
+                        <select @bind="selectedFolder">
+                            <option value="">— Без папки —</option>
+                            @foreach (var folder in folders)
+                            {
+                                <option value="@folder">@folder</option>
+                            }
+                        </select>
+                    </div>
+                }
+
+                @if (activeSettingsTab == "permissions")
+                {
+                    <div class="permission-group">
+                        <h5>Кто может видеть канал</h5>
+                        @foreach (var role in roles)
+                        {
+                            var r = role;
+                            <div class="permission-row">
+                                <div class="permission-role-info">
+                                    <div class="role-color-dot" style="background: @GetRoleColor(r)"></div>
+                                    <span>@r</span>
+                                </div>
+                                <div class="permission-toggle">
+                                    <div class="toggle-switch @(GetPermission(r, "view") ? "active" : "")" @onclick="@(() => TogglePermission(r, "view"))">
+                                        <div class="toggle-slider"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                    <div class="permission-group">
+                        <h5>Кто может писать/говорить</h5>
+                        @foreach (var role in roles)
+                        {
+                            var r = role;
+                            <div class="permission-row">
+                                <div class="permission-role-info">
+                                    <div class="role-color-dot" style="background: @GetRoleColor(r)"></div>
+                                    <span>@r</span>
+                                </div>
+                                <div class="permission-toggle">
+                                    <div class="toggle-switch @(GetPermission(r, "speak") ? "active" : "")" @onclick="@(() => TogglePermission(r, "speak"))">
+                                        <div class="toggle-slider"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            </div>
+            <div class="modal-footer">
+                <button class="btn-cancel" @onclick="Close">Отмена</button>
+                <button class="btn-continue" @onclick="SaveSettings">Сохранить</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsVisible { get; set; }
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<ChannelSettings> OnSave { get; set; }
+    [Parameter] public string ChannelName { get; set; } = "";
+    [Parameter] public string ChannelDescription { get; set; } = "";
+    [Parameter] public string ChannelFolder { get; set; } = "";
+    [Parameter] public List<string> Folders { get; set; } = new();
+    [Parameter] public List<string> Roles { get; set; } = new();
+
+    private string activeSettingsTab = "general";
+    private string channelName = "";
+    private string channelDescription = "";
+    private string selectedFolder = "";
+    private List<string> folders = new();
+    private List<string> roles = new();
+    private Dictionary<string, HashSet<string>> permissions = new();
+
+    protected override void OnParametersSet()
+    {
+        channelName = ChannelName;
+        channelDescription = ChannelDescription;
+        selectedFolder = ChannelFolder;
+        folders = Folders ?? new();
+        roles = Roles ?? new();
+    }
+
+    private void SetTabGeneral() => activeSettingsTab = "general";
+    private void SetTabPermissions() => activeSettingsTab = "permissions";
+
+    private string GetRoleColor(string role)
+    {
+        return role switch
+        {
+            "Владелец" => "#e74c3c",
+            "Администратор" => "#f39c12",
+            "Модератор" => "#2ecc71",
+            "Участник" => "#4a6cf7",
+            "Гость" => "#607d8b",
+            _ => "#4a6cf7"
+        };
+    }
+
+    private bool GetPermission(string role, string perm)
+    {
+        return permissions.TryGetValue(role, out var perms) && perms.Contains(perm);
+    }
+
+    private void TogglePermission(string role, string perm)
+    {
+        if (!permissions.ContainsKey(role))
+            permissions[role] = new HashSet<string>();
+
+        if (permissions[role].Contains(perm))
+            permissions[role].Remove(perm);
+        else
+            permissions[role].Add(perm);
+    }
+
+    private async Task SaveSettings()
+    {
+        await OnSave.InvokeAsync(new ChannelSettings
+        {
+            Name = channelName,
+            Description = channelDescription,
+            Folder = selectedFolder,
+            Permissions = permissions
+        });
+        await Close();
+    }
+
+    private async Task Close()
+    {
+        await OnClose.InvokeAsync();
+    }
+
+    public class ChannelSettings
+    {
+        public string Name { get; set; } = "";
+        public string Description { get; set; } = "";
+        public string Folder { get; set; } = "";
+        public Dictionary<string, HashSet<string>> Permissions { get; set; } = new();
+    }
+}

@@ -1,0 +1,36 @@
+﻿<div class="theme-toggle" @onclick="ToggleTheme" title="@Tooltip">
+    @if (isDark)
+    {
+        <i class="bi bi-sun"></i>
+    }
+    else
+    {
+        <i class="bi bi-moon"></i>
+    }
+</div>
+
+@code {
+    [Inject] private IJSRuntime JSRuntime { get; set; } = default!;
+    
+    private bool isDark = true;
+    private string Tooltip => isDark ? "Светлая тема" : "Тёмная тема";
+
+    protected override async Task OnInitializedAsync()
+    {
+        var saved = await JSRuntime.InvokeAsync<string>("localStorage.getItem", "theme");
+        isDark = saved != "light";
+        await ApplyTheme();
+    }
+
+    private async Task ToggleTheme()
+    {
+        isDark = !isDark;
+        await JSRuntime.InvokeVoidAsync("localStorage.setItem", "theme", isDark ? "dark" : "light");
+        await ApplyTheme();
+    }
+
+    private async Task ApplyTheme()
+    {
+        await JSRuntime.InvokeVoidAsync("applyTheme", isDark ? "dark" : "light");
+    }
+}

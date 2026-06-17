@@ -1,0 +1,70 @@
+﻿@using MessengerApp.Models
+
+<div class="messages-panel">
+    <div class="messages-header">
+        <h5>Сообщения</h5>
+    </div>
+
+    <div class="messages-menu">
+        <div class="menu-item" @onclick="OnContactsClick">
+            <i class="bi bi-people"></i>
+            <span>Контакты</span>
+        </div>
+        <div class="menu-item" @onclick="OnDiscussionsClick">
+            <i class="bi bi-chat-dots"></i>
+            <span>Обсуждения</span>
+        </div>
+    </div>
+
+    <div class="chat-list">
+        @if (Chats != null && Chats.Any())
+        {
+            @foreach (var chat in Chats)
+            {
+                <div class="chat-item" @onclick="@(() => OnChatClick.InvokeAsync(chat))">
+                    <div class="chat-avatar">
+                        @if (chat.Type == "server" && !string.IsNullOrEmpty(chat.Abbreviation))
+                        {
+                            <span style="font-size: 18px; font-weight: 700; color: #fff;">@chat.Abbreviation</span>
+                        }
+                        else
+                        {
+                            <svg viewBox="0 0 24 24" fill="none" stroke="#ccc" stroke-width="1.5">
+                                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                                <circle cx="12" cy="7" r="4" />
+                            </svg>
+                        }
+                        @if (chat.Type == "direct")
+                        {
+                            <div class="status-dot"></div>
+                        }
+                    </div>
+                    <div class="chat-info">
+                        <div class="chat-name">@chat.Name</div>
+                        @if (!string.IsNullOrEmpty(chat.LastMessage))
+                        {
+                            <div class="chat-preview">@chat.LastMessage</div>
+                        }
+                    </div>
+                    @if (chat.UnreadCount > 0)
+                    {
+                        <div class="unread-badge">@chat.UnreadCount</div>
+                    }
+                </div>
+            }
+        }
+        else
+        {
+            <div class="empty-state">
+                <p>Нет чатов</p>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter] public List<ChatDto>? Chats { get; set; }
+    [Parameter] public EventCallback<ChatDto> OnChatClick { get; set; }
+    [Parameter] public EventCallback OnContactsClick { get; set; }
+    [Parameter] public EventCallback OnDiscussionsClick { get; set; }
+}

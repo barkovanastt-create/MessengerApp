@@ -1,0 +1,19 @@
+﻿@* Заголовок чата *@
+<div class="chat-header">
+    <div class="chat-header-avatar">
+        <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+            <circle cx="12" cy="7" r="4" />
+        </svg>
+        <div class="status-dot"></div>
+    </div>
+    <div class="chat-header-name">
+        @UserName <span>(@UserStatus)</span>
+    </div>
+    <i class="bi bi-chevron-down dropdown-toggle"></i>
+</div>
+
+@code {
+    [Parameter] public string UserName { get; set; } = "Анастасия Баркова";
+    [Parameter] public string UserStatus { get; set; } = "вы";
+}
